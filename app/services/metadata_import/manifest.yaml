@@ -16,6 +16,11 @@ system_instructions: |
      This tool lists available schema/table paths for a connection. Supports pagination (limit/offset) and optional filter_text.
      Use limit parameter to get the desired number of schemas (e.g., limit=7 for "first 7 schemas").
   
+     IMPORTANT: For database connections, paths returned by this tool (e.g. "/my_schema") are DISCOVERY paths for the 'scope' parameter only.
+     They MUST NOT be used as-is in scope_lineage_include_list / scope_lineage_exclude_list.
+     For database connections the lineage scope format for schemas is "DB/schema" (e.g. "MY_DB/my_schema"), not just "schema" or "/schema".
+     Build it by prepending the database name to the schema name; if the database name is unknown, ask the user.
+  
   2. **create_or_update_metadata_import** - Unified tool for creating OR editing metadata imports:
   
      **CREATE** (omit metadata_import_name) — supports THREE import types:
@@ -38,6 +43,7 @@ system_instructions: |
           * You have obtained the list of available schemas from list_connection_paths, OR
           * User explicitly provided schema names in their request
         - Requires: project_name, connection_name, scope, scope_lineage_include_list
+        - For database connections, scope uses schema paths as returned by list_connection_paths, while scope_lineage_include_list uses "DB/schema" format
         - Creates an import that performs both discovery and lineage analysis
   
      **UPDATE** (provide metadata_import_name) — Call when:
@@ -61,7 +67,7 @@ system_instructions: |
      If the metadata import is not found, suggest using search_metadata_import to find existing imports.
   
   5. **run_metadata_import** - Call ONLY when:
-      - User has created the metadata import (via create_metadata_import), OR
+      - User has created the metadata import (via create_or_update_metadata_import), OR
       - User explicitly mentions an existing metadata import name to execute, OR
       - User requests to run, execute, or start a metadata import
       

@@ -332,13 +332,18 @@ async def create_project(
         ),
     ] = None,
     tags: Annotated[
-        List, Field(description="List of user-defined tags to attach to the project")  # noqa: UP006 # Baseline
-    ] = [],  # noqa: B006 # Baseline
+        Optional[List],  # noqa: UP006, UP045 # Baseline
+        Field(description="List of user-defined tags to attach to the project"),
+    ] = None,
 ) -> CreateProjectResponse:
     """Wrapper that expands CreateProjectRequest object into individual parameters."""
 
     request = CreateProjectRequest(
-        name=name, description=description, type=type, storage=storage, tags=tags
+        name=name,
+        description=description,
+        type=type,
+        storage=storage,
+        tags=tags or [],
     )
 
     # Call the original create_project function

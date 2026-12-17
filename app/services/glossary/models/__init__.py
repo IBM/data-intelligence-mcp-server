@@ -4,40 +4,60 @@
 
 """Models for glossary service."""
 
-from app.services.glossary.models.glossary_artifact import (  # noqa: I001 # Baseline
-    GlossaryArtifact,
-    ExplainGlossaryArtifactRequest,
-    GlossaryArtifactDescription,
-    GetGlossaryArtifactsForAssetRequest,
-)
-
 from app.services.glossary.models.csv_import import (
-    CSVRowError,
-    GlossaryTermCSVRow,
     CategoryCSVRow,
     CSVImportRequest,
     CSVImportResult,
+    CSVRowError,
     CSVSchemaInfo,
+    GlossaryTermCSVRow,
 )
-
+from app.services.glossary.models.glossary_artifact import (
+    ArtifactCandidate,
+    ArtifactRelationships,
+    CustomRelationshipGroup,
+    ExplainGlossaryArtifactRequest,
+    GetGlossaryArtifactsForAssetRequest,
+    GetGlossaryArtifactsForAssetResponse,
+    GlossaryArtifact,
+    GlossaryArtifactDescription,
+    GlossaryArtifactType,
+    RelatedContent,
+    RelatedContentBucket,
+    RelationshipDepth,
+    RelationshipEntry,
+    RelationshipType,
+    StandardRelationshipGroup,
+)
 from app.services.glossary.models.import_status import (
-    ImportStatusApiResponse,
     ImportGlossaryStatusResult,
+    ImportStatusApiResponse,
 )
 
-__all__ = [  # noqa: RUF022 # Baseline
+__all__ = [  # noqa: RUF022
     # Glossary artifact models
-    "GlossaryArtifact",
+    "ArtifactCandidate",
+    "ArtifactRelationships",
+    "CustomRelationshipGroup",
     "ExplainGlossaryArtifactRequest",
-    "GlossaryArtifactDescription",
     "GetGlossaryArtifactsForAssetRequest",
+    "GetGlossaryArtifactsForAssetResponse",
+    "GlossaryArtifact",
+    "GlossaryArtifactDescription",
+    "GlossaryArtifactType",
+    "RelatedContent",
+    "RelatedContentBucket",
+    "RelationshipDepth",
+    "RelationshipEntry",
+    "RelationshipType",
+    "StandardRelationshipGroup",
     # CSV import models
-    "CSVRowError",
-    "GlossaryTermCSVRow",
     "CategoryCSVRow",
     "CSVImportRequest",
     "CSVImportResult",
+    "CSVRowError",
     "CSVSchemaInfo",
-    "ImportStatusApiResponse",
+    "GlossaryTermCSVRow",
     "ImportGlossaryStatusResult",
+    "ImportStatusApiResponse",
 ]

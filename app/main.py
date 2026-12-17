@@ -16,11 +16,19 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
+from fastmcp.experimental.transforms.code_mode import (
+    GetSchemas,
+    GetToolCatalog,
+    Search,
+)
 from fastmcp.server.auth import JWTVerifier, OAuthProxy
+from fastmcp.tools.base import Tool
 from key_value.aio.stores.redis import RedisStore
 
 from app.core.auth import get_cloud_iam_url_from_service_url
 import app.services
+from app.core.plan_code_mode import PlanCodeMode
+from app.core.workflow_specs import WorkflowSpecs
 from app.core.registry import prompt_registry, service_registry
 from app.core.settings import settings
 from app.core.middleware import (
@@ -98,6 +106,17 @@ def discover_and_import_services(package):  # noqa: ANN001, ANN201 # Baseline
         else:
             # Regular service discovery
             _load_tools_and_prompts(service_path, service_name)
+
+
+def _get_schema_fallback_tool(get_catalog: GetToolCatalog) -> Tool:
+    """Build the get_schema tool, documented as a fallback to search."""
+    tool = GetSchemas(name="get_schema", default_detail="detailed")(get_catalog)
+    tool.description = (
+        "Fallback only. Returns parameter schemas for named tools. "
+        "Use `search` first: its results already include parameter schemas. "
+        "Call this only when `search` did not return the schema you need."
+    )
+    return tool
 
 
 def create_server() -> FastMCP:
@@ -180,6 +199,36 @@ def create_server() -> FastMCP:
 
     print(f"Registering {actual_registered_count} discovered tools...", file=sys.stderr)
     print("✅ Tool registration complete.", file=sys.stderr)
+
+    # Code Mode: workflow specs are the primary source of truth. The model reads
+    # the matching spec (steps, conditions, tool schemas) via get_workflow_spec and
+    # runs the whole workflow in one execute call. search/get_schema remain only
+    # as a fallback for requests that no spec covers.
+    if settings.code_mode:
+        mcp.add_transform(
+            PlanCodeMode(
+                discovery_tools=[
+                    WorkflowSpecs(),
+                    Search(default_detail="detailed", default_limit=10),
+                    _get_schema_fallback_tool,
+                ],
+                execute_description=(
+                    "Requires a `plan` argument: the plan shown to the user (the "
+                    "tools you will call in order, their key arguments, and which "
+                    "steps change state or only run conditionally). Write the plan "
+                    "first, then the `code` that carries it out. "
+                    "Run Python that calls tools with `await call_tool(name, params)`. "
+                    "If `get_workflow_spec` returned a spec, execute only the spec's "
+                    "modules that the request needs (all of them for a full "
+                    "workflow) in this one call, following their step order and "
+                    "conditions and passing each step's output to the next, using the "
+                    "parameter names from the spec's schemas. A failed `call_tool` "
+                    "raises; wrap steps the spec marks as expected-error in "
+                    "try/except. `return` a dict with the result of every step. "
+                    "Only `call_tool` is in scope."
+                ),
+            )
+        )
 
     # Register prompts
     prompt_registry.register_all(mcp)

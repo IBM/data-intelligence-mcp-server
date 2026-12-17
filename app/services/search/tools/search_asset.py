@@ -61,7 +61,10 @@ def _validate_search_prompt(search_prompt: str) -> None:
     if not search_prompt or search_prompt.strip() == "":
         error_msg = "Search prompt cannot be empty. Please provide a valid search term."
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg,
+            remediation_steps="Provide some identifying details / filters about the asset as the search prompt",
+        )
 
 
 def _get_auth_scope(container_type: str | None) -> str:
@@ -74,7 +77,10 @@ def _get_auth_scope(container_type: str | None) -> str:
     if container_type not in valid_container_types:
         error_msg = f"Invalid container_type: '{container_type}'. Valid values are: {valid_container_types}"
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg,
+            remediation_steps="Provide one of 'project' or 'catalog', or 'project_and_catalog' as the input for container_type",
+        )
 
     return (
         "project,catalog" if container_type == "project_and_catalog" else container_type

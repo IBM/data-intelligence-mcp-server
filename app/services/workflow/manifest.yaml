@@ -24,6 +24,7 @@
          or action="unclaim" to release a previously claimed task. For claim and complete actions, required form properties will be collected through elicitation.
       6. **get_artifact_details** → Get detailed information about a specific workflow glossary artifact (business term or data class). Use when reviewing draft artifact details before approval, comparing changes between the latest and previous draft versions, or viewing relationships, stewards, and descriptions.
       7. **list_draft_artifacts** → List draft workflow glossary artifacts (business terms and/or data classes). Use when you need an overview of artifacts currently in workflow or need to find which artifacts are pending approval.
+      8. **get_artifact_activity** → Get the activity history (user tasks) of a glossary artifact from a workflow_id or task_id. Resolves the artifact_id internally — never ask the user for it. Returns resolved artifact_id and artifact_name for use in follow-up calls like get_artifact_details.
       NEVER call **get_my_workflow_inbox_tasks** for data classes and business terms.
       ALWAYS use **list_data_classes** or **list_business_terms** before calling **list_user_task_approval_data**.
       NEVER use **list_user_task_approval_data** without an artifact_id or to retrieve the user's task inbox.

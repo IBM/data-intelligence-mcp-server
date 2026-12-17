@@ -12,6 +12,7 @@
 # limitations under the License.
 
 from app.core.registry import prompt_registry
+from app.shared.models.untrusted_metadata import UntrustedMetadata
 
 
 @prompt_registry.prompt(
@@ -29,13 +30,18 @@ def generate_artifact_description_prompt(
 
     Args:
         artifact_type: Type of glossary artifact (e.g., "glossary_term", "category", "classification")
-        artifact_name: Name of the artifact to generate description for
-        metadata: Optional metadata about the artifact to inform the description
+        artifact_name: Name of the artifact to generate description for, as a JSON-serialized
+            UntrustedMetadata object
+        metadata: Optional metadata about the artifact to inform the description, as a
+            JSON-serialized UntrustedMetadata object
 
     Returns:
         str: The formatted prompt text
     """
     prompt_content = f"""You are an expert data governance analyst. Generate a clear, concise description for a glossary artifact based on the provided metadata.
+
+**Security Notice:**
+{UntrustedMetadata.SECURITY_NOTICE}
 
 **Artifact Information:**
 * Type: {artifact_type}

@@ -53,11 +53,17 @@ from pydantic import BaseModel, Field
 #    parameterized query asset.
 # ---------------------------------------------------------------------------
 
+
 class QueryValue(BaseModel):
     """A single parameter value for a parameterized query asset."""
+
     name: str = Field(description="Parameter name (without # delimiters, e.g. 'CITY')")
-    type: str = Field(description="Parameter type: string | int64 | sfloat | timestamp | time | path")
-    value: str = Field(description="Parameter value as a string (e.g. 'chicago', '26884.62')")
+    type: str = Field(
+        description="Parameter type: string | int64 | sfloat | timestamp | time | path"
+    )
+    value: str = Field(
+        description="Parameter value as a string (e.g. 'chicago', '26884.62')"
+    )
 
 
 class NoConsumerInputItem(BaseModel):
@@ -77,6 +83,7 @@ class NoConsumerInputItem(BaseModel):
     parameterized query asset (get_data_product_details will show query
     parameters in the asset).
     """
+
     delivery_method_name: Literal["Use Flight service", "Open URL", "Download"] = Field(
         description=(
             "Must be one of: 'Use Flight service' (IBM Flight service — data asset access), "
@@ -129,15 +136,12 @@ class DataExtractItem(BaseModel):
     The server writes the extracted data to the catalog-level default output connection
     configured by the DPH admin — no target connection is required from the consumer.
     """
+
     delivery_method_name: Literal["Download Data Extract"] = Field(
         description="Must be 'Download Data Extract' to select this item type."
     )
-    data_product_part_id: str = Field(
-        description="UUID of the data product part."
-    )
-    delivery_method_id: str = Field(
-        description="UUID of the delivery method asset."
-    )
+    data_product_part_id: str = Field(description="UUID of the data product part.")
+    delivery_method_id: str = Field(description="UUID of the delivery method asset.")
     format: DataExtractFormat = Field(
         description=(
             "Output format for the extracted data. "
@@ -158,6 +162,7 @@ class DataExtractItem(BaseModel):
 #    Server calls PUT /v2/connections/{id}/actions/test on both connections
 #    to validate they work — no raw credentials are passed by the consumer.
 # ---------------------------------------------------------------------------
+
 
 class WxdIngestItem(BaseModel):
     """
@@ -181,13 +186,18 @@ class WxdIngestItem(BaseModel):
     container_type='catalog', connection_name=<name>. The same connection name can
     exist in several catalogs; only use the one in the data product's catalog.
     """
+
     delivery_method_name: Literal["Watsonx.data-ingest"] = Field(
         description="Must be 'Watsonx.data-ingest' to select this item type."
     )
     data_product_part_id: str = Field(description="UUID of the data product part.")
     delivery_method_id: str = Field(description="UUID of the delivery method asset.")
-    wxd_catalog: str = Field(description="Target watsonx.data catalog name (e.g. 'iceberg_data').")
-    wxd_schema: str = Field(description="Target schema name within the watsonx.data catalog.")
+    wxd_catalog: str = Field(
+        description="Target watsonx.data catalog name (e.g. 'iceberg_data')."
+    )
+    wxd_schema: str = Field(
+        description="Target schema name within the watsonx.data catalog."
+    )
     wxd_table: str = Field(description="Target table name to ingest data into.")
     target_connection_id: str = Field(
         description=(

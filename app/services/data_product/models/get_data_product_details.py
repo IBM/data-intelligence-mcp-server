@@ -42,7 +42,10 @@ class ColumnInfo(BaseModel):
 
 class DeliveryMethodInfo(BaseModel):
     """A delivery method enabled by the publisher for a data product part."""
-    id: str = Field(description="Delivery method asset ID. Use as delivery_method_id when subscribing.")
+
+    id: str = Field(
+        description="Delivery method asset ID. Use as delivery_method_id when subscribing."
+    )
     name: str | None = Field(
         default=None,
         description="Delivery method name. Use as delivery_method_name when subscribing.",

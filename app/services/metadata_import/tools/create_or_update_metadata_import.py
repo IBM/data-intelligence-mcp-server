@@ -75,7 +75,9 @@ def get_metadata_import_resource_uri(mdi_id: str, project_id: str) -> str:
 
 
 def normalize_scope(
-    scope_input: Union[List[str], str, MetadataImportScope, MetadataImportScopeWithIncludeExclude, None],  # noqa: UP006, UP007, UP045 # Baseline
+    scope_input: Union[  # noqa: UP007 # Baseline
+        List[str], str, MetadataImportScope, MetadataImportScopeWithIncludeExclude, None  # noqa: UP006 # Baseline
+    ],  # noqa: UP006, UP007, UP045 # Baseline
 ) -> List[str]:  # noqa: UP006 # Baseline
     """Normalize scope input to a list of strings. Returns ["/"] when input is None or empty."""
     if scope_input is None:
@@ -112,9 +114,9 @@ def normalize_lineage_scope(
         include_list=paths,
         exclude_list=exclude_list or None,
     )
-    scope_message = f'include_list: {", ".join(paths)}'
+    scope_message = f"include_list: {', '.join(paths)}"
     if exclude_list:
-        scope_message += f', exclude_list: {", ".join(exclude_list)}'
+        scope_message += f", exclude_list: {', '.join(exclude_list)}"
     return scope_obj, scope_message
 
 
@@ -153,13 +155,16 @@ _OPENLINEAGE_DSD_INFO = DatasourceDefinitionInfo(
 # Build-context dataclass — bundles shared state for the builder helpers
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class _ImportBuildContext:
     import_name: str
     conn_label: str
     discovery_scope: List[str]  # noqa: UP006 # Baseline
     discovery_scope_message: str
-    scope_lineage_obj: MetadataImportScope | MetadataImportScopeWithIncludeExclude | None
+    scope_lineage_obj: (
+        MetadataImportScope | MetadataImportScopeWithIncludeExclude | None
+    )
     lineage_scope_message: str | None
     target_project_id: Optional[str]  # noqa: UP045 # Baseline
     target_catalog_id: Optional[str]  # noqa: UP045 # Baseline
@@ -174,6 +179,7 @@ class _ImportBuildContext:
 # CREATE path — private helpers
 # ---------------------------------------------------------------------------
 
+
 async def _resolve_technology_details(
     request: CreateMetadataImportRequest,
 ) -> GetConnectionTechnologyDetailsResponse:
@@ -186,8 +192,12 @@ async def _resolve_technology_details(
             dsd=None,
             uses_unified_lineage_discovery=True,
             uses_only_manual_inputs=True,
-            imported_asset_types=get_asset_expansion_set(technology=Technology.OPEN_LINEAGE.value),
-            scan_phases=get_phases_for_technology(technology=Technology.OPEN_LINEAGE.value),
+            imported_asset_types=get_asset_expansion_set(
+                technology=Technology.OPEN_LINEAGE.value
+            ),
+            scan_phases=get_phases_for_technology(
+                technology=Technology.OPEN_LINEAGE.value
+            ),
             technology=Technology.OPEN_LINEAGE.value,
         )
     return await _get_connection_technology_details(
@@ -201,27 +211,43 @@ async def _resolve_technology_details(
 def _resolve_scopes(
     request: CreateMetadataImportRequest,
     technology_details: GetConnectionTechnologyDetailsResponse,
-) -> tuple[list[str], str, MetadataImportScope | MetadataImportScopeWithIncludeExclude | None, str | None]:
+) -> tuple[
+    list[str],
+    str,
+    MetadataImportScope | MetadataImportScopeWithIncludeExclude | None,
+    str | None,
+]:
     """Compute discovery and lineage scope objects from the request."""
     if request.scope is not None:
         discovery_scope = normalize_scope(request.scope)
         discovery_scope_message = '", "'.join(discovery_scope)
     else:
         discovery_scope = ["/"]
-        discovery_scope_message = 'Scope not found, defaulting to entire datasource ["/"]'
+        discovery_scope_message = (
+            'Scope not found, defaulting to entire datasource ["/"]'
+        )
 
-    scope_lineage_obj: MetadataImportScope | MetadataImportScopeWithIncludeExclude | None = None
+    scope_lineage_obj: (
+        MetadataImportScope | MetadataImportScopeWithIncludeExclude | None
+    ) = None
     lineage_scope_message: str | None = None
 
     if technology_details.uses_only_manual_inputs:
         scope_lineage_obj = MetadataImportScope(paths=["/"])
-        lineage_scope_message = "This technology uses only manual inputs, so scope does not apply"
+        lineage_scope_message = (
+            "This technology uses only manual inputs, so scope does not apply"
+        )
     elif request.scope_lineage_include_list is not None:
         scope_lineage_obj, lineage_scope_message = normalize_lineage_scope(
             request.scope_lineage_include_list, request.scope_lineage_exclude_list
         )
 
-    return discovery_scope, discovery_scope_message, scope_lineage_obj, lineage_scope_message
+    return (
+        discovery_scope,
+        discovery_scope_message,
+        scope_lineage_obj,
+        lineage_scope_message,
+    )
 
 
 def _validate_requirements(
@@ -310,21 +336,33 @@ async def _resolve_file_list(
         )
         for asset in found_assets:
             if asset.name == asset_name and asset.project_id == project_id:
-                file_list_items.append(FileListItem(asset_id=asset.id, technology=technology))
+                file_list_items.append(
+                    FileListItem(asset_id=asset.id, technology=technology)
+                )
                 break
         else:
-            raise ServiceError(f"Asset with name '{asset_name}' in project '{request.project_name}' was not found")
+            raise ServiceError(
+                f"Asset with name '{asset_name}' in project '{request.project_name}' was not found",
+                remediation_steps=(
+                    f"Use the search_asset tool with container_type='project' and container_name='{request.project_name}' "
+                    f"to find the exact name of the file asset '{asset_name}', then retry with the correct name."
+                ),
+            )
 
     return file_list_items
 
 
 def _merge_options(request: CreateMetadataImportRequest) -> tuple[dict, dict]:
     """Merge caller-supplied reimport_options and import_options into their defaults."""
-    reimport_defaults: dict = MetadataImportRequest.model_fields["reimport_options"].default_factory()
+    reimport_defaults: dict = MetadataImportRequest.model_fields[
+        "reimport_options"
+    ].default_factory()
     if request.reimport_options is not None:
         reimport_defaults.update(request.reimport_options.model_dump(exclude_none=True))
 
-    import_defaults: dict = MetadataImportRequest.model_fields["import_options"].default_factory()
+    import_defaults: dict = MetadataImportRequest.model_fields[
+        "import_options"
+    ].default_factory()
     if request.import_options is not None:
         import_defaults.update(request.import_options.model_dump(exclude_none=True))
 
@@ -348,7 +386,9 @@ def _build_metadata_import_for_metadata_type(
             effective_lineage_message = ctx.discovery_scope_message
 
         dsd_info = _build_dsd_info(request, technology_details, require_dsd=False)
-        dsd_label = Technology.OPEN_LINEAGE.value if request.is_openlineage else dsd.name
+        dsd_label = (
+            Technology.OPEN_LINEAGE.value if request.is_openlineage else dsd.name
+        )
         description = f"Import from DSD {dsd_label}, connection {ctx.conn_label} into catalog {request.catalog_name}"
         metadata_import_request = LineageMetadataImportRequest(
             name=ctx.import_name,
@@ -368,10 +408,14 @@ def _build_metadata_import_for_metadata_type(
         )
         return metadata_import_request, effective_lineage_message, True  # type: ignore[return-value]
 
-    dsd_info = None if not dsd else DatasourceDefinitionInfo(
-        data_source_asset_id=dsd.id,
-        technology=dsd.datasource_type_name,
-        scanner=technology_details.technology,
+    dsd_info = (
+        None
+        if not dsd
+        else DatasourceDefinitionInfo(
+            data_source_asset_id=dsd.id,
+            technology=dsd.datasource_type_name,
+            scanner=technology_details.technology,
+        )
     )
     metadata_import_request = MetadataImportRequest(
         name=ctx.import_name,
@@ -402,7 +446,8 @@ async def _build_metadata_import_for_lineage_types(
     lineage_scope_message = ctx.lineage_scope_message
     if scope_lineage_obj is None or lineage_scope_message is None:
         scope_lineage_obj, lineage_scope_message = normalize_lineage_scope(
-            request.scope_lineage_include_list, request.scope_lineage_exclude_list  # type: ignore[arg-type]
+            request.scope_lineage_include_list,
+            request.scope_lineage_exclude_list,  # type: ignore[arg-type]
         )
 
     dsd_info = _build_dsd_info(request, technology_details, require_dsd=True)
@@ -413,7 +458,9 @@ async def _build_metadata_import_for_lineage_types(
     else:
         raise _missing_dsd_error()
 
-    file_list_items = await _resolve_file_list(request, technology_details.project_id, technology_details.technology)
+    file_list_items = await _resolve_file_list(
+        request, technology_details.project_id, technology_details.technology
+    )
 
     if request.import_type == ImportType.LINEAGE:
         description = f"Lineage Import from DSD {dsd_label} and connection {ctx.conn_label} into project {request.project_name}"
@@ -457,33 +504,57 @@ async def _build_metadata_import_for_lineage_types(
     return metadata_import_request, scope_message, use_lineage_for_discovery  # type: ignore[return-value]
 
 
-async def _create_mdi(request: CreateMetadataImportRequest) -> CreateMetadataImportResponse:
+async def _create_mdi(
+    request: CreateMetadataImportRequest,
+) -> CreateMetadataImportResponse:
     """Execute the POST (create) path — supports metadata, lineage, and lineage_and_discovery."""
     LOGGER.info(
         "create_or_update_metadata_import → CREATE mode: project=%s connection=%s import_type=%s is_openlineage=%s",
-        request.project_name, request.connection_name, request.import_type, request.is_openlineage,
+        request.project_name,
+        request.connection_name,
+        request.import_type,
+        request.is_openlineage,
     )
 
     technology_details = await _resolve_technology_details(request)
 
-    effective_scan_phases = request.scan_phases if request.scan_phases is not None else technology_details.scan_phases
+    effective_scan_phases = (
+        request.scan_phases
+        if request.scan_phases is not None
+        else technology_details.scan_phases
+    )
 
-    if not request.imported_asset_types and technology_details.imported_asset_types.default:
+    if (
+        not request.imported_asset_types
+        and technology_details.imported_asset_types.default
+    ):
         imported_asset_types = technology_details.imported_asset_types.default
     else:
         imported_asset_types = request.imported_asset_types
 
     project_id = technology_details.project_id
-    target_catalog_id = await find_catalog_id(request.catalog_name) if request.catalog_name else None
+    target_catalog_id = (
+        await find_catalog_id(request.catalog_name) if request.catalog_name else None
+    )
     target_project_id = None if target_catalog_id else project_id
 
     conn_label = request.connection_name or Technology.OPEN_LINEAGE.value
-    import_name = request.name if request.name else f"{request.project_name}_{conn_label}_import_{uuid.uuid4().hex[:2]}"
-    discovery_goal_included = request.import_type in {ImportType.METADATA, ImportType.LINEAGE_AND_DISCOVERY}
-
-    discovery_scope, discovery_scope_message, scope_lineage_obj, lineage_scope_message = _resolve_scopes(
-        request, technology_details
+    import_name = (
+        request.name
+        if request.name
+        else f"{request.project_name}_{conn_label}_import_{uuid.uuid4().hex[:2]}"
     )
+    discovery_goal_included = request.import_type in {
+        ImportType.METADATA,
+        ImportType.LINEAGE_AND_DISCOVERY,
+    }
+
+    (
+        discovery_scope,
+        discovery_scope_message,
+        scope_lineage_obj,
+        lineage_scope_message,
+    ) = _resolve_scopes(request, technology_details)
     _validate_requirements(request, technology_details, discovery_goal_included)
     reimport_defaults, import_defaults = _merge_options(request)
 
@@ -498,18 +569,30 @@ async def _create_mdi(request: CreateMetadataImportRequest) -> CreateMetadataImp
         target_catalog_id=target_catalog_id,
         effective_scan_phases=effective_scan_phases,
         tags=request.tags if request.tags is not None else [],
-        migrate_tags=request.migrate_tags if request.migrate_tags is not None else False,
+        migrate_tags=request.migrate_tags
+        if request.migrate_tags is not None
+        else False,
         reimport_defaults=reimport_defaults,
         import_defaults=import_defaults,
     )
 
     if request.import_type == ImportType.METADATA:
-        metadata_import_request, scope_message, use_lineage_for_discovery = _build_metadata_import_for_metadata_type(request, technology_details, ctx)
+        metadata_import_request, scope_message, use_lineage_for_discovery = (
+            _build_metadata_import_for_metadata_type(request, technology_details, ctx)
+        )
     else:
-        metadata_import_request, scope_message, use_lineage_for_discovery = await _build_metadata_import_for_lineage_types(request, technology_details, ctx)
+        (
+            metadata_import_request,
+            scope_message,
+            use_lineage_for_discovery,
+        ) = await _build_metadata_import_for_lineage_types(
+            request, technology_details, ctx
+        )
 
     if imported_asset_types and use_lineage_for_discovery:
-        metadata_import_request.import_options["imported_asset_types"] = imported_asset_types
+        metadata_import_request.import_options["imported_asset_types"] = (
+            imported_asset_types
+        )
 
     payload = metadata_import_request.model_dump(exclude_none=True)
     LOGGER.info("Final payload: %s", payload)
@@ -536,7 +619,9 @@ async def _create_mdi(request: CreateMetadataImportRequest) -> CreateMetadataImp
         ImportType.LINEAGE_AND_DISCOVERY: "metadata discovery and lineage",
     }[request.import_type]
 
-    catalog_info = f" and catalog {request.catalog_name}" if request.catalog_name else ""
+    catalog_info = (
+        f" and catalog {request.catalog_name}" if request.catalog_name else ""
+    )
     message = (
         f"The {import_type_desc} import has been created in your project {request.project_name}{catalog_info} "
         f'with connection {conn_label}. The scope of the import is "{scope_message}". '
@@ -557,6 +642,65 @@ async def _create_mdi(request: CreateMetadataImportRequest) -> CreateMetadataImp
 # ---------------------------------------------------------------------------
 
 
+async def _merge_file_names_into_entity(
+    project_name: str,
+    project_id: str,
+    metadata_import_id: str,
+    file_names: List[str],  # noqa: UP006 # Baseline
+) -> tuple[dict, list[dict], list[str]]:
+    """GET the current MDI entity and append the named file assets to its file_list.
+
+    Returns the updated entity, the newly added file items and the names skipped as duplicates.
+    """
+    get_url = f"{tool_helper_service.base_url}{METADATA_IMPORT_BASE_ENDPOINT}/{metadata_import_id}"
+    get_response = await tool_helper_service.execute_get_request(
+        url=get_url,
+        params={"project_id": project_id},
+        tool_name="create_or_update_metadata_import",
+    )
+    entity: dict = get_response.get("entity", {})
+
+    technology = entity.get("datasource_definition_info", {}).get("scanner", "")
+    existing_file_list: list = entity.get("file_list") or []
+    existing_asset_ids: set = {item.get("asset_id") for item in existing_file_list}
+
+    new_file_items: list[dict] = []
+    skipped_duplicates: list[str] = []
+
+    for asset_name in file_names:
+        found_assets = await search_asset.search_asset(
+            search_prompt=asset_name,
+            container_type="project",
+            container_name=project_name,
+        )
+        asset_id: str | None = None
+        for asset in found_assets:
+            if asset.name == asset_name and asset.project_id == project_id:
+                asset_id = asset.id
+                break
+
+        if asset_id is None:
+            raise ServiceError(
+                f"Asset with name '{asset_name}' in project '{project_name}' was not found",
+                remediation_steps=(
+                    f"Use the search_asset tool with container_type='project' and container_name='{project_name}' "
+                    f"to find the exact name of the file asset '{asset_name}', then retry with the correct name."
+                ),
+            )
+
+        if asset_id in existing_asset_ids:
+            skipped_duplicates.append(asset_name)
+            continue
+
+        new_file_items.append(
+            FileListItem(asset_id=asset_id, technology=technology).model_dump()
+        )
+        existing_asset_ids.add(asset_id)
+
+    entity["file_list"] = existing_file_list + new_file_items
+    return entity, new_file_items, skipped_duplicates
+
+
 async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
     project_name: str,
     metadata_import_name: str,
@@ -566,6 +710,7 @@ async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
     import_type: Optional[str],  # noqa: UP045 # Baseline
     reimport_options: Optional[EditReimportOptions],  # noqa: UP045 # Baseline
     import_options: Optional[EditImportOptions],  # noqa: UP045 # Baseline
+    file_names: Optional[List[str]] = None,  # noqa: UP006, UP045 # Baseline
 ) -> EditMetadataImportResponse:
     """Execute the PATCH (update) path."""
     LOGGER.info(
@@ -579,7 +724,19 @@ async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
 
     parsed_scope = _parse_scope_for_update(scope)
 
+    # When file_names are provided the full entity is fetched first so the merged
+    # file_list can be sent in the PATCH body together with the other changes.
     patch_payload: dict = {}
+    new_file_items: list[dict] = []
+    skipped_duplicates: list[str] = []
+    if file_names:
+        (
+            patch_payload,
+            new_file_items,
+            skipped_duplicates,
+        ) = await _merge_file_names_into_entity(
+            project_name, project_id, metadata_import_id, file_names
+        )
     updated_fields: list = []
 
     if description is not None:
@@ -600,6 +757,8 @@ async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
     if import_options is not None:
         patch_payload["import_options"] = import_options.model_dump()
         updated_fields.append("import_options")
+    if file_names:
+        updated_fields.append(f"file_list (+{len(new_file_items)} file(s))")
 
     patch_url = f"{tool_helper_service.base_url}{METADATA_IMPORT_BASE_ENDPOINT}/{metadata_import_id}"
 
@@ -622,6 +781,8 @@ async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
         f"Updated: {', '.join(updated_fields)}. "
         f"View the updated metadata import at [{mdi_url}]({mdi_url})."
     )
+    if skipped_duplicates:
+        message += f" {len(skipped_duplicates)} duplicate(s) were skipped: {', '.join(skipped_duplicates)}."
     LOGGER.info("UPDATE response: %s", message)
     return EditMetadataImportResponse(
         message=message,
@@ -645,6 +806,9 @@ async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
         "CREATE mode supports three import types: "
         "'metadata' (discovery only, default), 'lineage' (lineage only), 'lineage_and_discovery' (both). "
         "PREREQUISITE for create mode: call list_connection_paths FIRST if schemas are not explicitly provided. "
+        "NOTE: for database connections, paths from list_connection_paths (e.g. '/my_schema') are for 'scope' only; "
+        "lineage include/exclude lists for schemas must use 'DB/schema' format (e.g. 'MY_DB/my_schema'). "
+        "This does not apply to technologies without databases and schemas (e.g. BigQuery). "
         "connection_name is required in create mode unless is_openlineage=True; ignored in update mode. "
         "Optional import_options keys (all bool, default False): exclude_tables, exclude_views, "
         "import_incremental_changes_only, include_foreign_key, include_primary_key, "
@@ -653,6 +817,8 @@ async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
         "update_description (default True), update_column_descriptions (default True), "
         "delete_when_deleted_at_source (default True), delete_when_removed_from_scope (default False). "
         "In update mode all keys must be provided when reimport_options or import_options are supplied. "
+        "In update mode file_names appends file assets (SAS scripts, Talend jobs, OpenLineage attachments, etc.) "
+        "to the MDI file list; each name is resolved to an asset ID within the project and duplicates are silently skipped. "
         "ERROR HANDLING: if project not found use list_containers; "
         "if metadata import not found use search_metadata_import."
     ),
@@ -670,35 +836,127 @@ async def _update_mdi(  # noqa: PLR0913, PLR0917 # Baseline
 )
 @auto_context
 async def create_or_update_metadata_import(  # noqa: PLR0913, PLR0917 # Baseline
-    project_name: Annotated[str, Field(description="Name of the project.")], # NOSONAR
-    metadata_import_name: Annotated[Optional[str], Field(description="Name of an existing metadata import to update. Omit to create a new one.")] = None,  # noqa: UP045 # Baseline
-    connection_name: Annotated[Optional[str], Field(description="Connection to use. Required in create mode (unless is_openlineage=True); ignored in update mode.")] = None,  # noqa: UP045 # Baseline
-    is_openlineage: Annotated[bool, Field(description="Set to True when creating an OpenLineage import. When True, connection_name is not required.")] = False,
-    import_type: Annotated[str, Field(description="Type of import: 'metadata' (discovery only, default), 'lineage' (lineage only), or 'lineage_and_discovery' (both). Create mode only.")] = "metadata",
-    scope: Annotated[Optional[Union[List[str], str]], Field(description="Schema/table paths for discovery. Use ['/'] for all schemas. Required for 'metadata' and 'lineage_and_discovery' create modes.")] = None,  # noqa: UP006, UP007, UP045 # Baseline
-    scope_lineage_include_list: Annotated[Optional[List[str]], Field(description="Include-list for lineage scope. Required for 'lineage' and 'lineage_and_discovery'. Use ['/'] for entire datasource.")] = None,  # noqa: UP006, UP045 # Baseline
-    scope_lineage_exclude_list: Annotated[Optional[List[str]], Field(description="Exclude-list for lineage scope. Assets matching these patterns are excluded.")] = None,  # noqa: UP006, UP045 # Baseline
-    name: Annotated[Optional[str], Field(description="Custom name for the new metadata import (create mode only). Auto-generated if not provided.")] = None,  # noqa: UP045 # Baseline
-    catalog_name: Annotated[Optional[str], Field(description="Target catalog name. Required when Unified Lineage Discovery is used for discovery (create mode only).")] = None,  # noqa: UP045 # Baseline
-    description: Annotated[Optional[str], Field(description="Description to set or update on the metadata import.")] = None,  # noqa: UP045 # Baseline
-    tags: Annotated[Optional[List[str]], Field(description="Tags to assign to the metadata import.")] = None,  # noqa: UP006, UP045 # Baseline
-    migrate_tags: Annotated[Optional[bool], Field(description="Whether to migrate tags from source during import (create mode only). Defaults to False.")] = False,  # noqa: UP045 # Baseline
-    file_list: Annotated[Optional[List[str]], Field(description="Optional list of file asset names for lineage imports (create mode only).")] = None,  # noqa: UP006, UP045 # Baseline
-    imported_asset_types: Annotated[Optional[List[str]], Field(description="Optional list of asset types to import (create mode only).")] = None,  # noqa: UP006, UP045 # Baseline
-    scan_phases: Annotated[Optional[List[str]], Field(description="Optional lineage scan phases. Overrides the technology default (create mode only).")] = None,  # noqa: UP006, UP045 # Baseline
-    reimport_options: Annotated[Optional[ReimportOptions], Field(description="Re-import behaviour options. In create mode partial keys are merged with defaults; in update mode all keys must be supplied.")] = None,  # noqa: UP045 # Baseline
-    import_options: Annotated[Optional[ImportOptions], Field(description="Import options. In create mode partial keys are merged with defaults; in update mode all keys must be supplied.")] = None,  # noqa: UP045 # Baseline
+    project_name: Annotated[str, Field(description="Name of the project.")],  # NOSONAR
+    metadata_import_name: Annotated[
+        Optional[str],  # noqa: UP045 # Baseline
+        Field(
+            description="Name of an existing metadata import to update. Omit to create a new one."
+        ),
+    ] = None,  # noqa: UP045 # Baseline
+    connection_name: Annotated[
+        Optional[str],  # noqa: UP045 # Baseline
+        Field(
+            description="Connection to use. Required in create mode (unless is_openlineage=True); ignored in update mode."
+        ),
+    ] = None,  # noqa: UP045 # Baseline
+    is_openlineage: Annotated[
+        bool,
+        Field(
+            description="Set to True when creating an OpenLineage import. When True, connection_name is not required."
+        ),
+    ] = False,
+    import_type: Annotated[
+        str,
+        Field(
+            description="Type of import: 'metadata' (discovery only, default), 'lineage' (lineage only), or 'lineage_and_discovery' (both). Create mode only."
+        ),
+    ] = "metadata",
+    scope: Annotated[
+        Optional[Union[List[str], str]],  # noqa: UP006, UP007, UP045 # Baseline
+        Field(
+            description="Schema/table paths for discovery. Use ['/'] for all schemas. Required for 'metadata' and 'lineage_and_discovery' create modes."
+        ),
+    ] = None,  # noqa: UP006, UP007, UP045 # Baseline
+    scope_lineage_include_list: Annotated[
+        Optional[List[str]],  # noqa: UP006, UP045 # Baseline
+        Field(
+            description="Include-list for lineage scope. Required for 'lineage' and 'lineage_and_discovery'. Use ['/'] for entire datasource. For database connections, schemas MUST be in 'DB/schema' format (e.g. ['MY_DB/my_schema']), NOT just 'schema' or the '/schema'."
+        ),
+    ] = None,  # noqa: UP006, UP045 # Baseline
+    scope_lineage_exclude_list: Annotated[
+        Optional[List[str]],  # noqa: UP006, UP045 # Baseline
+        Field(
+            description="Exclude-list for lineage scope. Assets matching these patterns are excluded. For database connections, schemas MUST be in 'DB/schema' format (e.g. ['MY_DB/my_schema'])."
+        ),
+    ] = None,  # noqa: UP006, UP045 # Baseline
+    name: Annotated[
+        Optional[str],  # noqa: UP045 # Baseline
+        Field(
+            description="Custom name for the new metadata import (create mode only). Auto-generated if not provided."
+        ),
+    ] = None,  # noqa: UP045 # Baseline
+    catalog_name: Annotated[
+        Optional[str],  # noqa: UP045 # Baseline
+        Field(
+            description="Target catalog name. Required when Unified Lineage Discovery is used for discovery (create mode only)."
+        ),
+    ] = None,  # noqa: UP045 # Baseline
+    description: Annotated[
+        Optional[str],  # noqa: UP045 # Baseline
+        Field(description="Description to set or update on the metadata import."),
+    ] = None,  # noqa: UP045 # Baseline
+    tags: Annotated[
+        Optional[List[str]], Field(description="Tags to assign to the metadata import.")  # noqa: UP006, UP045 # Baseline
+    ] = None,  # noqa: UP006, UP045 # Baseline
+    migrate_tags: Annotated[
+        Optional[bool],  # noqa: UP045 # Baseline
+        Field(
+            description="Whether to migrate tags from source during import (create mode only). Defaults to False."
+        ),
+    ] = False,  # noqa: UP045 # Baseline
+    file_list: Annotated[
+        Optional[List[str]],  # noqa: UP006, UP045 # Baseline
+        Field(
+            description="Optional list of file asset names for lineage imports (create mode only)."
+        ),
+    ] = None,  # noqa: UP006, UP045 # Baseline
+    imported_asset_types: Annotated[
+        Optional[List[str]],  # noqa: UP006, UP045 # Baseline
+        Field(description="Optional list of asset types to import (create mode only)."),
+    ] = None,  # noqa: UP006, UP045 # Baseline
+    scan_phases: Annotated[
+        Optional[List[str]],  # noqa: UP006, UP045 # Baseline
+        Field(
+            description="Optional lineage scan phases. Overrides the technology default (create mode only)."
+        ),
+    ] = None,  # noqa: UP006, UP045 # Baseline
+    reimport_options: Annotated[
+        Optional[ReimportOptions],  # noqa: UP045 # Baseline
+        Field(
+            description="Re-import behaviour options. In create mode partial keys are merged with defaults; in update mode all keys must be supplied."
+        ),
+    ] = None,  # noqa: UP045 # Baseline
+    import_options: Annotated[
+        Optional[ImportOptions],  # noqa: UP045 # Baseline
+        Field(
+            description="Import options. In create mode partial keys are merged with defaults; in update mode all keys must be supplied."
+        ),
+    ] = None,  # noqa: UP045 # Baseline
+    file_names: Annotated[
+        Optional[List[str]],  # noqa: UP006, UP045 # Baseline
+        Field(
+            description="File asset names to append to the MDI file_list (update mode only). Each is resolved to an asset ID within the project. Duplicates are silently skipped."
+        ),
+    ] = None,  # noqa: UP006, UP045 # Baseline
 ) -> Union[CreateMetadataImportResponse, EditMetadataImportResponse]:  # noqa: UP007 # Baseline
     """Auto-dispatch to create (POST) or update (PATCH) based on whether metadata_import_name is supplied."""
     if metadata_import_name:
         # UPDATE mode — import_type always has a default value ("metadata"), so it only
         # counts as provided when it differs from that default.
         if import_type == "metadata" and all(
-            f is None for f in (description, scope, tags, reimport_options, import_options)
+            f is None
+            for f in (
+                description,
+                scope,
+                tags,
+                reimport_options,
+                import_options,
+                file_names,
+            )
         ):
             raise ValueError(
                 "At least one field (description, scope, tags, import_type, "
-                "reimport_options, import_options) must be provided to update a metadata import."
+                "reimport_options, import_options, file_names) must be provided to update a metadata import."
             )
 
         # EditReimportOptions/EditImportOptions require all fields (no defaults).
@@ -747,29 +1005,40 @@ async def create_or_update_metadata_import(  # noqa: PLR0913, PLR0917 # Baseline
             import_type=import_type if import_type != "metadata" else None,
             reimport_options=edit_reimport,
             import_options=edit_import,
+            file_names=file_names,
         )
 
     # CREATE mode
     if not is_openlineage and not connection_name:
-        raise ValueError("connection_name is required when creating a new metadata import.")
-    if not is_openlineage and import_type in ("metadata", "lineage_and_discovery") and not scope:
-        raise ValueError("scope is required for 'metadata' and 'lineage_and_discovery' import types.")
+        raise ValueError(
+            "connection_name is required when creating a new metadata import."
+        )
+    if (
+        not is_openlineage
+        and import_type in ("metadata", "lineage_and_discovery")
+        and not scope
+    ):
+        raise ValueError(
+            "scope is required for 'metadata' and 'lineage_and_discovery' import types."
+        )
 
-    return await _create_mdi(CreateMetadataImportRequest(
-        project_name=project_name,
-        connection_name=connection_name,
-        is_openlineage=is_openlineage,
-        catalog_name=catalog_name,
-        scope=scope,
-        scope_lineage_include_list=scope_lineage_include_list,
-        scope_lineage_exclude_list=scope_lineage_exclude_list,
-        import_type=ImportType(import_type),
-        file_list=file_list,
-        name=name,
-        imported_asset_types=imported_asset_types,
-        scan_phases=scan_phases,
-        tags=tags,
-        migrate_tags=migrate_tags,
-        reimport_options=reimport_options,
-        import_options=import_options,
-    ))
+    return await _create_mdi(
+        CreateMetadataImportRequest(
+            project_name=project_name,
+            connection_name=connection_name,
+            is_openlineage=is_openlineage,
+            catalog_name=catalog_name,
+            scope=scope,
+            scope_lineage_include_list=scope_lineage_include_list,
+            scope_lineage_exclude_list=scope_lineage_exclude_list,
+            import_type=ImportType(import_type),
+            file_list=file_list,
+            name=name,
+            imported_asset_types=imported_asset_types,
+            scan_phases=scan_phases,
+            tags=tags,
+            migrate_tags=migrate_tags,
+            reimport_options=reimport_options,
+            import_options=import_options,
+        )
+    )

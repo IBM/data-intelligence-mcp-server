@@ -26,11 +26,13 @@ from app.shared.logging import LOGGER, auto_context
 from app.shared.exceptions.base import ServiceError
 
 
-def _build_query_params(request: SearchDataProductSubscriptionsRequest, dph_catalog_id: str) -> Dict[str, Any]:
+def _build_query_params(
+    request: SearchDataProductSubscriptionsRequest, dph_catalog_id: str
+) -> Dict[str, Any]:  # noqa: UP006 # Baseline
     """Build query parameters for the asset lists API request."""
     params: Dict[str, Any] = {}  # noqa: UP006 # Baseline
     base_filter = f'type=="order"&&asset.container.id=="{dph_catalog_id}"'
-    
+
     # Handle query parameter
     if request.query and request.query.strip():
         params["query"] = f"{base_filter}&&({request.query})"
@@ -119,11 +121,11 @@ async def _search_data_product_subscriptions(
     )
 
     dph_catalog_id = await get_dph_catalog_id_for_user(await get_access_token())
-    
+
     try:
         asset_lists_url = f"{tool_helper_service.base_url}/v2/asset_lists"
         params = _build_query_params(request, dph_catalog_id)
-        
+
         LOGGER.info(f"Fetching asset lists from: {asset_lists_url}")
         LOGGER.debug(f"Query parameters: {params}")
 

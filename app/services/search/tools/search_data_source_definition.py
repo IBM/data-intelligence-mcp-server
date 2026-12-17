@@ -198,14 +198,19 @@ def _validate_search_dsd_request(request: SearchDataSourceDefinitionRequest) -> 
     if request.port and not request.hostname:
         error_msg = "Port cannot be provided as a solo filter. Please provide the hostname with it."
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg, remediation_steps="Provide 'hostname' with 'port' filter."
+        )
 
     if request.datasource_type and (
         request.hostname or request.port or request.physical_collection
     ):
         error_msg = "Datasource type filter cannot be provided with endpoint or physical collection filter."
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg,
+            remediation_steps="Either provide 'datasource_type' only or provide 'endpoint' and/ or 'hostname' and/or 'port'",
+        )
 
 
 def retrieve_asset_endpoint_query(

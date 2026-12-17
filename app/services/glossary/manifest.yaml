@@ -14,6 +14,17 @@ system_instructions: |
     - Get detailed explanation and metadata for a glossary artifact (term, classification, data class, policy, rule, category, or reference data set).
     - Users want to understand what a specific glossary artifact means or represents
     - Users want to auto-generate descriptions using AI if metadata descriptions are missing
+    - Optionally retrieve governance relationships (standard relationships, with the parent category listed first as the `parent_category` group, and custom relationships) and related content (catalog data assets/columns, data quality rules, data quality definitions, data protection rules)
+    - If the explanation was requested without `include_relationships` (relationships were not fetched), then after presenting the definition and details ask the user if they want to fetch and explore the artifact's related artifacts and assets.
+    - When fetching relationships, always start with depth='summary' (up to 5 items) unless the user explicitly specifies otherwise.
+    - Presentation requirement: Always format relationships and linked content in markdown tables (Governance Relationships by group, Catalog Assets/Columns with Asset/Column, Type, Catalog, and clean Relationship type, and Data Quality/Protection rules).
+    Parameters:
+    - artifact_name (optional when global_id is provided): name of the artifact to look up.
+    - global_id (optional): exact artifact global ID; takes precedence over artifact_name. Use to select a specific artifact after candidates are returned.
+    - artifact_type (optional): restrict name lookup to one type. Set only when the user explicitly names the artifact type. Mapping: "business term"/"glossary term"/"term" → glossary_term, "data class" → data_class, "classification" → classification, "policy" → policy, "rule" → rule, "category" → category, "reference data"/"RDS"/"ref data" → reference_data. Ignored when global_id is given.
+    - include_relationships: optional list of categories to retrieve (all, artifact_relationships, catalog_assets, data_quality_rules, data_quality_definitions, data_protection_rules).
+    - depth: summary (5 items, default), standard (20 items), or extended (200 items).
+    Candidate handling: When the response has glossary_artifact=None and a candidates list, two or more artifacts share the requested name. Present the list to the user and ask which one they mean. Then retry the call with the chosen global_id (preferred) or artifact_type.
   
   2. get_asset_glossary_artifacts: Use when:
     - Retrieve all business terms and classifications assigned to a specific asset.

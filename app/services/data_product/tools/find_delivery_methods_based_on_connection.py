@@ -13,7 +13,10 @@ from app.services.data_product.models.find_delivery_methods_based_on_connection 
     FindDeliveryMethodsBasedOnConnectionResponse,
     DeliveryMethod,
 )
-from app.services.data_product.constants import ASSET_TYPE_IBM_URL_DEFINITION, FIELD_OPEN_URL
+from app.services.data_product.constants import (
+    ASSET_TYPE_IBM_URL_DEFINITION,
+    FIELD_OPEN_URL,
+)
 from app.shared.exceptions.base import ServiceError
 from app.services.data_product.utils.common_utils import (
     add_catalog_id_suffix,  # noqa: F401 # Baseline

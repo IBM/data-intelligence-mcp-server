@@ -34,6 +34,7 @@ from app.shared.utils.tool_helper_service import tool_helper_service
 # Item → item_properties payload conversion
 # ---------------------------------------------------------------------------
 
+
 def _build_item_properties(item: SubscriptionItem) -> dict[str, Any]:
     """
     Convert a typed SubscriptionItem into the item_properties dict expected by
@@ -93,7 +94,9 @@ def _build_item_properties(item: SubscriptionItem) -> dict[str, Any]:
     return props
 
 
-def _build_request_payload(request: CreateDataProductSubscriptionRequest) -> dict[str, Any]:
+def _build_request_payload(
+    request: CreateDataProductSubscriptionRequest,
+) -> dict[str, Any]:
     """Build the full JSON payload for POST /data_product_exchange/v1/subscriptions."""
     payload: dict[str, Any] = {
         "data_product_version_id": request.data_product_version_id,
@@ -115,6 +118,7 @@ def _build_request_payload(request: CreateDataProductSubscriptionRequest) -> dic
 # ---------------------------------------------------------------------------
 # Core async function
 # ---------------------------------------------------------------------------
+
 
 async def _create_data_product_subscription(
     request: CreateDataProductSubscriptionRequest,
@@ -178,7 +182,9 @@ async def _create_data_product_subscription(
         )
 
     subscription_id = response_data.get("id")
-    LOGGER.info(f"Subscription created successfully: id={subscription_id}, state={response_data.get('state')}")
+    LOGGER.info(
+        f"Subscription created successfully: id={subscription_id}, state={response_data.get('state')}"
+    )
 
     return CreateDataProductSubscriptionResponse(
         subscription_id=subscription_id,
@@ -192,6 +198,7 @@ async def _create_data_product_subscription(
 # ---------------------------------------------------------------------------
 # Registered tool
 # ---------------------------------------------------------------------------
+
 
 @service_registry.tool(
     name="create_data_product_subscription",
@@ -296,7 +303,9 @@ async def create_data_product_subscription(  # noqa: PLR0913 # Baseline
     ] = None,
     business_justification: Annotated[
         str | None,
-        Field(description="Business justification for requesting access (max 5000 chars)."),
+        Field(
+            description="Business justification for requesting access (max 5000 chars)."
+        ),
     ] = None,
 ) -> CreateDataProductSubscriptionResponse:
     """Wrapper that expands individual parameters into CreateDataProductSubscriptionRequest."""
@@ -310,5 +319,6 @@ async def create_data_product_subscription(  # noqa: PLR0913 # Baseline
         business_justification=business_justification,
     )
     return await _create_data_product_subscription(request)
+
 
 # Made with Bob

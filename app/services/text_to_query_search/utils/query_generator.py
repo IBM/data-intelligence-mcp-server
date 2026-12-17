@@ -9,10 +9,10 @@ both ``dynamic_query_search`` and ``run_gs_query`` to convert a plain-English
 prompt into a valid Global Search ES DSL query body.
 """
 
-import json
+import json  # noqa: I001 # Baseline
 from typing import List  # noqa: UP035 # Baseline
 
-from app.services.constants import GS_BASE_ENDPOINT, TEXT_TO_QUERY_BASE_ENDPOINT
+from app.services.constants import GS_BASE_ENDPOINT, GENERATE_QUERIES_BASE_ENDPOINT
 from app.services.text_to_query_search.constants import MAX_SEARCH_RESULTS
 from app.services.text_to_query_search.models.text2query_search_asset import Container
 from app.shared.exceptions.base import ExternalAPIError, ServiceError
@@ -102,7 +102,7 @@ async def call_text_to_query_api(
     }
 
     response = await tool_helper_service.execute_post_request(
-        url=str(tool_helper_service.base_url) + TEXT_TO_QUERY_BASE_ENDPOINT,
+        url=str(tool_helper_service.base_url) + GENERATE_QUERIES_BASE_ENDPOINT,
         json=text_to_query_payload,
     )
 

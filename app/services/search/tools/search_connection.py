@@ -256,7 +256,9 @@ async def search_connection_global_search() -> List[SearchConnectionResponse]:  
             continue
         container_id = connection_info["entity"]["assets"][container_key]
         container_type = container_key.replace("_id", "")
-        container = await find_container(container_id_or_name=container_id, container_type=container_type)
+        container = await find_container(
+            container_id_or_name=container_id, container_type=container_type
+        )
 
         data_source_definition_asset_id = None
         datasource_type_id = ""
@@ -268,10 +270,17 @@ async def search_connection_global_search() -> List[SearchConnectionResponse]:  
                     datasource_type_id
                 )
 
-            if attribute["attribute_name"] == "connection.data_source_definition_asset_id":
+            if (
+                attribute["attribute_name"]
+                == "connection.data_source_definition_asset_id"
+            ):
                 data_source_definition_asset_id = attribute["attribute_value"]
 
-            if data_source_definition_asset_id and datasource_type_id and datasource_type_name:
+            if (
+                data_source_definition_asset_id
+                and datasource_type_id
+                and datasource_type_name
+            ):
                 break
 
         connection = SearchConnectionResponse(

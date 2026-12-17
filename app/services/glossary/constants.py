@@ -10,6 +10,7 @@ from typing import TypeAlias, Optional
 Elicitable: TypeAlias = Optional[str]  # noqa: UP045 # Baseline
 ELICIT_PLACEHOLDER = "default_value_for_elicitation"
 NOT_SPECIFIED_PLACEHOLDER = "default_value_for_placeholder"
+EXPLAIN_GLOSSARY_ARTIFACT_TOOL_NAME = "explain_glossary_artifact"
 
 
 class ContainerType(StrEnum):
@@ -28,21 +29,66 @@ class ArtifactType(StrEnum):
     DATA_ASSET_COLUMN = "data_asset_column"
     DATA_RULE = "data_rule"
     DATA_RULE_DEFINITION = "data_rule_definition"
+    DATA_PROTECTION_RULE = "data_protection_rule"
     CATEGORY = "category"
     CLASSIFICATION = "classification"
 
 
-METADATA_NAME = "metadata.name"
+# Glossary and Global Search field names.
+ARTIFACT_ID_FIELD = "artifact_id"
+ARTIFACT_TYPE_FIELD = "artifact_type"
+GLOBAL_ID_KEY = "global_id"
+VERSION_ID_KEY = "version_id"
+METADATA_KEY = "metadata"
+ENTITY_KEY = "entity"
+ROWS_KEY = "rows"
+SCORE_KEY = "_score"
+CATEGORIES_KEY = "categories"
+PRIMARY_CATEGORY_NAME_KEY = "primary_category_name"
+ARTIFACTS_KEY = "artifacts"
+NAME_KEY = "name"
+DESCRIPTION_KEY = "description"
+ASSETS_KEY = "assets"
+CATALOG_ID_KEY = "catalog_id"
+RELATIONSHIP_KEY = "relationship"
+# Artifact type of the documents that link two artifacts, and the two ends of such a
+# document (`entity.relationship.end1` / `end2`).
+RELATIONSHIP_ARTIFACT_TYPE = "relationship"
+FIRST_END = "end1"
+SECOND_END = "end2"
+RELATIONSHIP_ENDS = (FIRST_END, SECOND_END)
 
-ARTIFACT_TYPE_MAPPING = {
+# Dotted paths used in GS queries.
+PROVIDER_TYPE_ID = "provider_type_id"
+# Value of `provider_type_id` for the documents of the glossary.
+GLOSSARY_PROVIDER = "glossary"
+METADATA_NAME = f"{METADATA_KEY}.{NAME_KEY}"
+METADATA_NAME_KEYWORD = f"{METADATA_NAME}.keyword"
+METADATA_DESCRIPTION = f"{METADATA_KEY}.{DESCRIPTION_KEY}"
+METADATA_ARTIFACT_TYPE = f"{METADATA_KEY}.{ARTIFACT_TYPE_FIELD}"
+METADATA_TERM_GLOBAL_IDS = f"{METADATA_KEY}.term_global_ids"
+METADATA_CLASSIFICATION_GLOBAL_IDS = f"{METADATA_KEY}.classification_global_ids"
+ENTITY_ARTIFACTS_ARTIFACT_ID = f"{ENTITY_KEY}.{ARTIFACTS_KEY}.{ARTIFACT_ID_FIELD}"
+ENTITY_ARTIFACTS_GLOBAL_ID = f"{ENTITY_KEY}.{ARTIFACTS_KEY}.{GLOBAL_ID_KEY}"
+ENTITY_ASSETS_CATALOG_ID = f"{ENTITY_KEY}.{ASSETS_KEY}.{CATALOG_ID_KEY}"
+ENTITY_ASSETS_PROJECT_ID = f"{ENTITY_KEY}.{ASSETS_KEY}.project_id"
+ENTITY_ASSETS_SPACE_ID = f"{ENTITY_KEY}.{ASSETS_KEY}.space_id"
+ENTITY_DATA_CLASS_ID = f"{ENTITY_KEY}.data_asset_column.data_class_id"
+ENTITY_RELATIONSHIP = f"{ENTITY_KEY}.{RELATIONSHIP_KEY}"
+
+# UI path segment (after `/gov/` on CPD or `/governance/` on SaaS) per built-in artifact type.
+ARTIFACT_UI_PATHS = {
+    "glossary_term": "terms",
     "classification": "classifications",
-    "data_class": "data_classes",
-    "glossary_term": "glossary_terms",
+    "data_class": "data-classes",
     "policy": "policies",
-    "rule": "rules",
+    "rule": "rules/govrules/view",
     "category": "categories",
-    "reference_data_set": "reference_data_sets",
+    "reference_data": "refdata",
 }
+
+# Built-in artifact types whose UI page is not versioned (`<path>/<id>` only).
+UNVERSIONED_ARTIFACT_TYPES = frozenset({"category"})
 
 UNUSED_KEYS = {
     "last_updated_at",
@@ -52,8 +98,8 @@ UNUSED_KEYS = {
     "tenant_id",
     "state",
     "enabled",
-    "provider_type_id",
-    "_score",
+    PROVIDER_TYPE_ID,
+    SCORE_KEY,
     "steward_ids",
     "steward_group_ids",
 }
