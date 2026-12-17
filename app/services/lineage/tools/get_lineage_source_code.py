@@ -42,7 +42,9 @@ _DROPPED_CONNECTION_RETRIES = 1
 _LINE_BREAK = re.compile(r"\r\n|\r")
 
 
-async def _fetch_lineage_endpoint_once(path: str, accept_type: str) -> dict[str, Any] | None:
+async def _fetch_lineage_endpoint_once(
+    path: str, accept_type: str
+) -> dict[str, Any] | None:
     """One GET {LINEAGE_BASE_ENDPOINT}{path}, with errors turned into results.
 
     Returns the parsed response, None if the resource does not exist (404/406),
@@ -69,7 +71,9 @@ def _is_dropped(response: dict[str, Any] | None) -> bool:
     return bool(response and response.get(_DROPPED_CONNECTION_FLAG))
 
 
-async def _fetch_lineage_endpoint(path: str, accept_type: str = JSON_CONTENT_TYPE) -> dict[str, Any] | None:
+async def _fetch_lineage_endpoint(
+    path: str, accept_type: str = JSON_CONTENT_TYPE
+) -> dict[str, Any] | None:
     """GET {LINEAGE_BASE_ENDPOINT}{path}.
 
     Returns the parsed response, None if the resource does not exist (404/406),
@@ -92,7 +96,9 @@ def _extract_text(response: dict[str, Any]) -> str | None:
 
     Line breaks are normalised to "\\n": the stored text mixes "\\r\\n", "\\r\\r\\n" and bare "\\n".
     """
-    content = response.get("content") or response.get("source_code") or response.get("text")
+    content = (
+        response.get("content") or response.get("source_code") or response.get("text")
+    )
     if isinstance(content, bytes):
         content = content.decode("utf-8", errors="replace")
     if isinstance(content, str):
@@ -102,12 +108,16 @@ def _extract_text(response: dict[str, Any]) -> str | None:
 
 async def _call_source_code_snippet(snippet_id: str) -> dict[str, Any] | None:
     """Call /gov_lineage/v2/source_code_snippets/{id} (text/plain only, JSON gets a 406)."""
-    return await _fetch_lineage_endpoint(f"/source_code_snippets/{snippet_id}", accept_type=TEXT_CONTENT_TYPE)
+    return await _fetch_lineage_endpoint(
+        f"/source_code_snippets/{snippet_id}", accept_type=TEXT_CONTENT_TYPE
+    )
 
 
 async def _call_source_code(source_code_id: str) -> dict[str, Any] | None:
     """Call /gov_lineage/v2/source_codes/{id} (text/plain only, JSON gets a 406)."""
-    return await _fetch_lineage_endpoint(f"/source_codes/{source_code_id}", accept_type=TEXT_CONTENT_TYPE)
+    return await _fetch_lineage_endpoint(
+        f"/source_codes/{source_code_id}", accept_type=TEXT_CONTENT_TYPE
+    )
 
 
 async def _call_lineage_asset(lineage_id: str) -> dict[str, Any] | None:
@@ -142,7 +152,9 @@ async def _read_text(call: Any, resource_id: str) -> tuple[str | None, bool]:
     return _extract_text(response), False
 
 
-async def _fetch_snippet(reference: dict[str, Any]) -> tuple[SourceCodeSnippet | None, bool]:
+async def _fetch_snippet(
+    reference: dict[str, Any],
+) -> tuple[SourceCodeSnippet | None, bool]:
     """Fetch the code of one snippet reference of an asset.
 
     Tries the targeted snippet first. If that is missing, empty or fails, falls back to the
@@ -177,7 +189,9 @@ async def _fetch_snippet(reference: dict[str, Any]) -> tuple[SourceCodeSnippet |
     )
 
 
-async def _asset_response(lineage_id: str, asset: dict[str, Any]) -> GetLineageSourceCodeResponse:
+async def _asset_response(
+    lineage_id: str, asset: dict[str, Any]
+) -> GetLineageSourceCodeResponse:
     """Build the response for a lineage asset: its attributes and the code snippets attached to it."""
     snippets: list[SourceCodeSnippet] = []
     failed_snippet_ids: list[str] = []
@@ -209,7 +223,9 @@ async def _direct_id_response(lineage_id: str) -> GetLineageSourceCodeResponse:
         {"id": lineage_id, "source_code": {"id": lineage_id}}
     )
     if snippet is not None:
-        return GetLineageSourceCodeResponse(lineage_id=lineage_id, source_code=snippet.source_code)
+        return GetLineageSourceCodeResponse(
+            lineage_id=lineage_id, source_code=snippet.source_code
+        )
     if service_failed:
         return _unavailable(lineage_id)
     return GetLineageSourceCodeResponse(lineage_id=lineage_id)
@@ -287,8 +303,8 @@ async def get_lineage_source_code(
         str,
         Field(
             description="Lineage ID (64-character hexadecimal string or UUID) of the asset "
-                        "(stored procedure, view, function, etc.) whose source code to retrieve. "
-                        "Must be obtained from search_lineage_assets or get_lineage_id."
+            "(stored procedure, view, function, etc.) whose source code to retrieve. "
+            "Must be obtained from search_lineage_assets or get_lineage_id."
         ),
     ],
 ) -> GetLineageSourceCodeResponse:

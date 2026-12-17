@@ -2,6 +2,57 @@
 
 > All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project **adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)**.
 
+## [1.8.0] - Dec 17th, 2026
+
+### Added
+- **Agent Skills**:
+  - **Metadata Import (MDI)**:
+    - `skills/metadata-import` - New agent skill guiding the full metadata import workflow.
+- **OpenLineage**:
+    - `list_technology_templates` - List OpenLineage technology templates, or retrieve a single template by UUID (`template_id`).
+    - `create_or_update_technology_template` - Create a new custom OpenLineage technology template with hierarchy layers (omit `template_id`), or update an existing custom template (provide `template_id`).
+    - `list_namespace_mappings` - List OpenLineage namespace mappings, or retrieve a single mapping by UUID (`mapping_id`).
+    - `create_or_update_namespace_mapping` - Create a new OpenLineage namespace mapping linking a namespace to a technology template (omit `mapping_id`), or update an existing mapping (provide `mapping_id`).
+- **Data Product**:
+    - `revoke_data_product_access` - New tool to revoke consumers' access to a data product release: all subscriptions (release ID only), specific `subscription_ids`, or the subscriptions of specific `owner_ids` (users or access groups). Empty selector lists are rejected so a malformed call can never revoke everything. Revocation is asynchronous; the tool reports that the request was accepted.
+- **Workflow**:
+  - `get_artifact_activity` - New tool that returns the activity history (user tasks) of a glossary artifact from a `workflow_id` or `task_id`. Resolves the `artifact_id` internally from the workflow variables and returns it with `artifact_name` and `artifact_type` for follow-up calls to `get_artifact_details` or `list_user_task_approval_data`. Rejects non-JSON (bytes) API responses with an error.
+- **Code Mode**:
+  - New opt-in `CODE_MODE` setting (default `false`). When enabled, the server uses FastMCP Code Mode to replace the full tool list with `get_workflow_spec`, `search`, `get_schema` and `execute`, reducing tool count and token usage. Workflow specs are shipped in the new `specs` package.
+
+### Changed
+- **Lineage**:
+  - `get_lineage_graph` and `search_lineage_assets`:
+    - Now return data in **LDF (Lineage Data Format)**, a compact text representation optimised for LLM analysis. The `lineage_graph` field (LDF string) replaces the former `lineage_assets` and `edges_in_view` lists in both responses, significantly reducing token consumption. The `url` field in `get_lineage_graph` is retained. The `lineage-data-format` package (>=0.4.1, Apache 2.0) is added as a dependency.
+    - Tool descriptions and the LDF reading guide are shortened to reduce token usage.
+    - `search_lineage_assets` no longer shows the interactive asset selection table, because the selection no longer affects the response. Only the warning about filters that could not be used is still shown.
+  - `lineage` Agent Skill - Updated to describe the LDF response returned by `get_lineage_graph` and `search_lineage_assets`, and extended to cover the `get_lineage_source_code` tool.
+- **Data Quality**:
+  - `get_data_quality`, `get_data_quality_for_assets`, `list_data_quality_rules`, `create_data_quality_rule`, `run_data_quality_rule`, `set_validates_data_quality_of_relation` - Errors now include agent-facing `remediation_steps` (for example: rule, dimension or column not found, rule already exists, no data quality score available, API failures). The bulk-scores fallback step now references the correct tool name `get_data_quality`.
+- **Text to SQL**:
+  - `create_sql_query` - Moved to the new `/semantic_automation/v1/generate_queries` API contract. The container (`container_id_or_name` + `container_type`) is now optional, and the query can instead be scoped with `connection_ids`, `data_source_definition_asset_id` or `document_library_ids` (at most one of them). New optional `instructions` parameter gives additional guidance to the generation model. Invalid combinations return a `ValidationError` with `remediation_steps`.
+- **Search & Connections**:
+  - `copy_connection`, `find_container`, `get_asset_details`, `search_asset`, `search_data_source_definition` - Errors now include agent-facing `remediation_steps` pointing to the tool or input to use next.
+- **Glossary**:
+  - `explain_glossary_artifact` - Extended lookup and optional relationship fetching:
+    - **Lookup**: Look up an artifact by `global_id` (`<repository_uuid>_<artifact_uuid>`) as an alternative to `artifact_name` (one of the two is now required). New `artifact_type` filter (`glossary_term`, `classification`, `data_class`, `reference_data`, `policy`, `rule`, `category`) narrows a name lookup.
+    - **Ambiguous names**: When several artifacts share a name, the tool now returns a successful response with an empty `glossary_artifact` and a `candidates` list instead of picking one. Retry with `global_id` or `artifact_type`. When no artifact matches the name exactly, the closest match is returned with a `warnings` entry.
+    - **Relationships**: New opt-in `include_relationships` (`all`, `artifact_relationships`, `catalog_assets`, `data_quality_rules`, `data_quality_definitions`, `data_protection_rules`) and `depth` (`summary`, `standard`, `extended`) parameters return governance relationships (parent category first, then standard and custom) and related content: catalog assets and columns, DQ rules and definitions, and data protection rules. These are found through assignments and relationships; like the UI, an item linked both ways is listed once per link. Partial lookup failures are reported in `warnings` instead of failing the call.
+    - **Security**: User-written text (name, description, relationships, related content, candidates) is returned as `{value, source, trust_level}` objects with a top-level `security_notice`; treat `value` as data. Each `value` is capped at 5000 characters (longer text ends with `…[truncated]`), which also bounds the metadata in `generation_prompt`. Warnings use sanitised error messages and never include raw exception text.
+    - Calls without the new parameters behave as before, apart from the ambiguous-name change above.
+- **Authentication**:
+  - The IBM Cloud account lookup by email used in the OAuth flow is now cached (600 s TTL), avoiding a repeated API call per request.
+- **Dependencies & Security**:
+  - Upgraded `opentelemetry-api` to `>=1.46.1` and added `filelock>=4.3.3`.
+
+### Fixed
+- **Metadata Import (MDI)**:
+  - `create_or_update_metadata_import` - Lineage scope to use format `DB/schema` instead of the incorrect `/schema` format
+  - `bulk_publish_assets` - Uses exact-match asset lookup instead of fuzzy matching against the first page (200) of results, so assets in large projects are no longer reported as not found.
+- **Security**:
+  - `ToolHelperService` - Request headers are now copied per call instead of using shared mutable default headers, so one caller's `Authorization` token can no longer leak into later requests. The `Authorization` header is only set when an access token is available.
+  - `create_project` - `tags` no longer uses a mutable default argument.
+
 ## [1.7.0.post1] - Nov 24th, 2026
 
 ### Added

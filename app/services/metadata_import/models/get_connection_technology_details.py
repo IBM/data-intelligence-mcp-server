@@ -14,6 +14,7 @@ from app.shared.models import BaseResponseModel
 
 class LineageScanningPhases(StrEnum):
     """Enum for lineage scanning phases."""
+
     DICTIONARY_PROCESSING = "dictionary_processing"
     EXTRACTION_OF_TRANSFORMATIONS = "extraction_of_transformations"
     PROCESSING_OF_EXTRACTED_INPUTS = "processing_of_extracted_inputs"
@@ -24,6 +25,7 @@ class LineageScanningPhases(StrEnum):
 
 class Technology(StrEnum):
     """Enum for supported technologies."""
+
     SNOWFLAKE = "Snowflake"
     MSSQL = "Microsoft SQL Server"
     MSSQL_AZURE = "Microsoft Azure SQL Database"
@@ -62,6 +64,7 @@ class Technology(StrEnum):
     NETEZZA = "IBM Netezza Performance Server"
     SYNAPSE = "Azure Synapse Analytics"
 
+
 TECHNOLOGIES_WITH_UNIFIED_LINEAGE_DISCOVERY = {
     Technology.POWER_BI_AZURE.value,
     Technology.IBM_DATA_STAGE.value,
@@ -81,14 +84,17 @@ TECHNOLOGIES_WITH_ONLY_MANUAL_INPUTS = {
     Technology.OPEN_LINEAGE.value,
 }
 
+
 class ScannersWithOverrides(StrEnum):
     """Enum for scanners with special override behavior."""
+
     SSIS = "Microsoft SQL Server Integration Services"
     SSAS = "Microsoft SQL Server Analytical Services"
 
 
 class AssetImportExpansion(StrEnum):
     """Enum for asset import expansion types."""
+
     DATA = "data_asset"
     TRANSFORMATION_SCRIPT = "data_transformation"
     BUSINESS_INTELLIGENCE_REPORT = "ibm_bi_report"
@@ -111,18 +117,39 @@ class AssetImportExpansion(StrEnum):
 
 class ImportedAssetTypes(BaseModel):
     default: list[str] | None = Field(None, description="Default imported asset types")
-    optional: list[str] | None = Field(None, description="Optional imported asset types")
+    optional: list[str] | None = Field(
+        None, description="Optional imported asset types"
+    )
+
 
 class GetConnectionTechnologyDetailsRequest(BaseModel):
     connection_name: str = Field(..., description="Name of the connection")
-    project_name: str = Field(..., description="Name of the project where the connection is located")
+    project_name: str = Field(
+        ..., description="Name of the project where the connection is located"
+    )
+
 
 class GetConnectionTechnologyDetailsResponse(BaseResponseModel):
-    project_id: str = Field(..., description="ID of the project where the metadata import will be created.")
-    connection_id: str | None = Field(None, description="ID of the connection to use for the metadata import. None for OpenLineage imports.")
-    dsd: SearchDataSourceDefinitionResponse | None = Field(None, description="Definition of the DSD the connection is mapped to.")
-    uses_unified_lineage_discovery: bool = Field(..., description="Whether the connection uses unified lineage for discovery")
-    uses_only_manual_inputs: bool = Field(..., description="Whether the connection uses only manual inputs")
+    project_id: str = Field(
+        ..., description="ID of the project where the metadata import will be created."
+    )
+    connection_id: str | None = Field(
+        None,
+        description="ID of the connection to use for the metadata import. None for OpenLineage imports.",
+    )
+    dsd: SearchDataSourceDefinitionResponse | None = Field(
+        None, description="Definition of the DSD the connection is mapped to."
+    )
+    uses_unified_lineage_discovery: bool = Field(
+        ..., description="Whether the connection uses unified lineage for discovery"
+    )
+    uses_only_manual_inputs: bool = Field(
+        ..., description="Whether the connection uses only manual inputs"
+    )
     technology: str = Field(..., description="Technology name")
-    imported_asset_types: ImportedAssetTypes = Field(..., description="Information about options for imported asset type")
-    scan_phases: list[str] = Field(..., description="Scan phases supported for this technology")
+    imported_asset_types: ImportedAssetTypes = Field(
+        ..., description="Information about options for imported asset type"
+    )
+    scan_phases: list[str] = Field(
+        ..., description="Scan phases supported for this technology"
+    )

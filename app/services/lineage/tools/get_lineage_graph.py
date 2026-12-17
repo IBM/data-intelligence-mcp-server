@@ -10,18 +10,23 @@ from typing import Any, Dict, List, Optional, Union, Annotated  # noqa: UP035 # 
 from urllib.parse import urlencode
 from pydantic import Field
 
+from fastmcp.tools import ToolResult
 from app.core.registry import service_registry
 from app.services.constants import LINEAGE_BASE_ENDPOINT, LINEAGE_UI_BASE_ENDPOINT
 from app.services.lineage.constants import (
     SERVICE_UNAVAILABLE_FLAG,
     SERVICE_UNAVAILABLE_MESSAGE,
 )
-from app.services.lineage.utils import handle_500_error
+from app.services.lineage.ldf_guide import LDF_GRAPH_GUIDE
+from app.services.lineage.utils import (
+    get_lineage_graph_tool_result,
+    graph_to_ldf,
+    handle_500_error,
+)
 from app.services.lineage.models.get_lineage_graph import (
     GetLineageGraphRequest,
     GetLineageGraphResponse,
 )
-from app.services.lineage.tools.search_lineage_assets import _transform_lineage_assets
 from app.shared.exceptions.base import ExternalAPIError, ServiceError, ValidationError
 from app.shared.logging import LOGGER, auto_context
 from app.shared.utils.helpers import (
@@ -126,17 +131,8 @@ def _construct_get_lineage_graph_response(  # noqa: ANN202 # Baseline
         Object containing all lineage data to be returned to user.
     """
     lineage_assets = lineage_graph_response.get("assets_in_view", [])
-    lineage_assets_model = _transform_lineage_assets(lineage_assets=lineage_assets)
+    id_to_name = {asset["id"]: asset.get("name", "") for asset in lineage_assets}
 
-    id_to_name = {asset["id"]: asset["name"] for asset in lineage_assets}
-
-    edges = lineage_graph_response.get("edges_in_view", [])
-    connections = [
-        f"edge from: {id_to_name.get(edge.get('source'), 'None')}, "
-        f"to: {id_to_name.get(edge.get('target'), 'None')}, "
-        f"relation: {edge.get('type', 'direct')}"
-        for edge in edges
-    ]
     query_params = {
         "assetsIds": lineage_ids[0] if len(lineage_ids) == 1 else ",".join(lineage_ids),
         "startingAssetDirection": _calculate_starting_asset_direction(
@@ -159,21 +155,18 @@ def _construct_get_lineage_graph_response(  # noqa: ANN202 # Baseline
         f"{tool_helper_service.ui_base_url}{LINEAGE_UI_BASE_ENDPOINT}?{urlencode(query_params)}"
     )
 
-    id_to_name_with_parent = {
-        asset.id: (
-            f"{asset.name} : {asset.parent_name}" if asset.parent_name else asset.name
-        )
-        for asset in lineage_assets_model
-    }
-    asset_names = [id_to_name_with_parent.get(lineage_id) for lineage_id in lineage_ids]
+    asset_names = [id_to_name.get(lineage_id) for lineage_id in lineage_ids]
 
     ui_message_context.add_card_ui_message(
         tool_name="get_lineage_graph",
         card_component=_map_lineage_to_card("View the lineage graph", asset_names, url),
     )
 
+    ldf_text = graph_to_ldf(lineage_graph_response)
+
     return GetLineageGraphResponse(
-        lineage_assets=lineage_assets_model, edges_in_view=connections, url=url
+        url=url,
+        lineage_graph=ldf_text,
     )
 
 
@@ -245,8 +238,7 @@ async def _call_get_lineage_graph(
 
     Returns:
         UpstreamDownstreamLineage: Lineage graph containing:
-            - lineage_assets: Complete list of assets in the lineage graph with metadata
-            - edges_in_view: Connections between assets showing data flow in format - edge from: AssetA, to: AssetB, relation: RelationType
+            - lineage_graph: Full lineage graph in LDF (Lineage Data Format) — analyze this field for assets, edges and data flow
             - url: Direct link to visualize the lineage graph in the UI
 
     Raises:
@@ -330,9 +322,6 @@ async def _get_lineage_graph(
         return GetLineageGraphResponse(
             success=False,
             error=SERVICE_UNAVAILABLE_MESSAGE,
-            lineage_assets=[],
-            edges_in_view=[],
-            url="",
         )
 
     if not (lineage_graph_response.get("assets_in_view")):
@@ -357,87 +346,43 @@ async def _get_lineage_graph(
     },
     tags={"lineage"},
     description="""Use this tool when you need to retrieve upstream and downstream lineage graph using lineage IDs.
-    
-    This tool generates a data lineage graph showing data flow relationships both upstream
-    (data sources) and downstream (data consumers) from the specified assets. The graph depth
-    in each direction is controlled by the hop parameters.
 
-    If user asks for ultimate target or source or both and the returned asset's id is the same as in query - it is the answer.
-    Always return full answer.
+This tool generates a data lineage graph showing data flow relationships both upstream (data sources) and downstream (data consumers) from the specified assets. The graph depth in each direction is controlled by the hop parameters.
+If user asks for ultimate target or source or both and the returned asset's id is the same as in query - it is the answer.
+Always return full answer.
 
-    Call this tool to get graph information and/or related assets.
-    
-    **CRITICAL REQUIREMENT**: This tool ONLY accepts valid lineage IDs. Two formats are supported:
-    - 64-character hexadecimal string (legacy CPD format), e.g. "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeee11111111112222"
-    - UUID format (SaaS format), e.g. "ffffffff-bbbb-dddd-cccc-aaaaaaaaaaaa"
-    
-    **DO NOT CALL THIS TOOL IF**:
-    - You have asset names (e.g., "customer_table") → Call search_lineage_assets first
-    - You have short or non-hexadecimal identifiers → Call search_lineage_assets first
-    
-    **ONLY CALL THIS TOOL IF**:
-    - You have a 64-character hexadecimal string like "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeee11111111112222"
-    - You have a UUID-format lineage ID like "ffffffff-bbbb-dddd-cccc-aaaaaaaaaaaa"
-    - You obtained the lineage ID from search_lineage_assets results
-    - You obtained the lineage ID from get_lineage_id results
-    
-    Validation: Before calling this tool, verify each lineage_id matches one of:
-    - Either an exactly 64 hexadecimal characters (0-9, a-f)
-    - or UUID format: 8-4-4-4-12 hexadecimal characters separated by dashes
-    - If validation fails, call search_lineage_assets instead
-    
-    Returns: Lineage graph containing:
-            - lineage_assets: Complete list of assets in the lineage graph with metadata
-            - edges_in_view: Connections between assets showing data flow in format - edge from: AssetA, to: AssetB, relation: RelationType
-            - url: Direct link to visualize the lineage graph in the UI
-    
-    Raises:
-        ExternalServiceError: When the API request fails (non-200 status code)
-        ToolProcessFailedError: When the response is missing expected graph data
-        ValidationError: When lineage_ids are not valid lineage ID strings (neither 64-char hex nor UUID format)
-    
-    Notes:
-        - Always provide both hop_up and hop_down parameters. If user provides one of them, the other should be "0"
-        - If neither is specified, both hops default to "3"
-        - When asked about related assets the value of both hops should be "50"
-        - When ultimate source/target matches the query asset ID, that asset is the answer
-        - Always include the URL link in your response for user visualization
-        - Return complete results without truncation
-        - User can ask for ultimate target and/or source. The workflow is the same as asking for lineage graph.
-        - Ultimate should be set to "both" only if user asks for ultimate source and target
-        - If user is attempting to compare two versions, list_lineage_versions needs to be called first
-        - If the list_lineage_versions is called first - pick first and last date from the list
-    
-    Example Workflow:
-        User: "Show me the lineage for customer_table"
-        1. Call search_lineage_assets(name_query="customer_table")
-        2. Extract lineage ID from results: "75a06535eb329a6b..."
-        3. Call get_lineage_graph(lineage_ids="75a06535eb329a6b...")
-        User: "Show me the lineage for account_table"
-        1. Call search_lineage_assets(name_query="account_table")
-        2. Extract lineage ID from results: "75a06535eb329a6b...","85a06535eb329a6b...","95a06535eb329a6b..."
-        3. Call get_lineage_graph(lineage_ids=["75a06535eb329a6b...", "85a06535eb329a6b...","95a06535eb329a6b...")
-    Example Workflow 2:
-        User: "What is the ultimate source and target asset from lineage of lineage asset LOAD_ACCOUNT_TYPES?"
-        1. Call search_lineage_assets(name_query="LOAD_ACCOUNT_TYPES")
-        2. Extract lineage ID from results: "75a06535eb329a6b..."
-        3. Call get_lineage_graph(lineage_ids="75a06535eb329a6b...", ultimate="both")
-    Example Workflow 3:
-        User: "Find the lineage asset 'PRODUCTS_VIEW_BODY' and fetch the lineage path to 'PRODUCTS_VIEW' asset"
-        1. Call search_lineage_assets(name_query="PRODUCTS_VIEW_BODY")
-        2. Extract lineage ID from results: "75a06535eb329a6b..."
-        3. Call search_lineage_assets(name_query="PRODUCTS_VIEW")
-        4. Extract lineage ID from results: "85a06535eb329a6b..."
-        5. Call get_lineage_graph(lineage_ids=["75a06535eb329a6b...", "85a06535eb329a6b..."], hop_up=50, hop_down=50, ultimate=None)
-        6. Search for PRODUCTS_VIEW in response and return the path from PRODUCTS_VIEW_BODY to the user
-    Example Workflow 4:
-        User: "Get lineage for LOAD_ACCOUNT_TYPES. What changed between 2024 and 2025?"
-        1. Call list_lineage_versions(since="2024Z",until="2025Z")
-        2. Extract first and last value from the list
-        3. Call search_lineage_assets(name_query="LOAD_ACCOUNT_TYPES")
-        4. Extract lineage ID from results: "75a06535eb329a6b..."
-        5. Call get_lineage_graph(lineage_ids=["75a06535eb329a6b..."], hop_up=50, hop_down=50, ultimate=None, dates=["2025-10-23T08:54:02.17Z","2025-09-12T06:35:27.115Z"])
-    """,  # noqa: W293 # Baseline
+**CRITICAL REQUIREMENT**: This tool ONLY accepts valid lineage IDs: a 64-character hexadecimal string (legacy CPD format, e.g. "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeee11111111112222") or a UUID (SaaS format, e.g. "ffffffff-bbbb-dddd-cccc-aaaaaaaaaaaa").
+If you only have asset names or any other identifier, call search_lineage_assets first and use the id from its results (or from get_lineage_id).
+
+Returns: Two text blocks:
+- 1st block: Full lineage graph in LDF (Lineage Data Format) as raw text - analyze it for assets, edges and data flow
+- 2nd block: `url: <address>` - direct link to visualize the lineage graph in the UI
+
+Notes:
+- Always provide both hop_up and hop_down parameters. If user provides one of them, the other should be "0"
+- If neither is specified, both hops default to "3"
+- When asked about related assets the value of both hops should be "50"
+- Always include the URL link in your response for user visualization
+- Return complete results without truncation
+- User can ask for ultimate target and/or source. The workflow is the same as asking for lineage graph.
+- Ultimate should be set to "both" only if user asks for ultimate source and target
+- If user is attempting to compare two versions, list_lineage_versions needs to be called first
+- If the list_lineage_versions is called first - pick first and last date from the list
+
+Example Workflow:
+User: "Show me the lineage for customer_table"
+1. Call search_lineage_assets(name_query="customer_table")
+2. Extract lineage ID from results: "75a06535eb329a6b..."
+3. Call get_lineage_graph(lineage_ids="75a06535eb329a6b...")
+
+Example Workflow 2:
+User: "Find the lineage asset 'PRODUCTS_VIEW_BODY' and fetch the lineage path to 'PRODUCTS_VIEW' asset"
+1. Call search_lineage_assets(name_query="PRODUCTS_VIEW_BODY") and extract its lineage ID
+2. Call search_lineage_assets(name_query="PRODUCTS_VIEW") and extract its lineage ID
+3. Call get_lineage_graph(lineage_ids=["75a06535eb329a6b...", "85a06535eb329a6b..."], hop_up=50, hop_down=50, ultimate=None)
+4. Search for PRODUCTS_VIEW in response and return the path from PRODUCTS_VIEW_BODY to the user
+"""
+    + LDF_GRAPH_GUIDE,
 )
 @auto_context
 async def get_lineage_graph(
@@ -471,8 +416,8 @@ async def get_lineage_graph(
             description="Two ISO 8601 dates used when user wants to compare two versions of graph. Either valid ISO 8601 dates or None"
         ),
     ] = None,
-) -> GetLineageGraphResponse:
-    """Wrapper for get_lineage_graph."""
+) -> ToolResult:
+    """Wrapper for get_lineage_graph. Returns raw LDF text and the UI url as text blocks."""
 
     request = GetLineageGraphRequest(
         lineage_ids=lineage_ids,
@@ -483,4 +428,5 @@ async def get_lineage_graph(
     )
 
     # Call the original get_lineage_graph function
-    return await _get_lineage_graph(request)
+    response = await _get_lineage_graph(request)
+    return get_lineage_graph_tool_result(response)

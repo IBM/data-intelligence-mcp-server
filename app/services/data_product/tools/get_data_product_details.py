@@ -696,7 +696,9 @@ async def _add_delivery_method_names(
         return
 
     names_by_id = {
-        result.get(FIELD_METADATA, {}).get(FIELD_ASSET_ID): result.get(FIELD_METADATA, {}).get(FIELD_NAME)
+        result.get(FIELD_METADATA, {}).get(FIELD_ASSET_ID): result.get(
+            FIELD_METADATA, {}
+        ).get(FIELD_NAME)
         for result in response.get("results", [])
     }
     for part in enriched_parts:

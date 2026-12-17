@@ -37,15 +37,24 @@ async def _get_asset_details(
             "Asset identifier cannot be empty. Please provide a valid asset id or name."
         )
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg,
+            remediation_steps=f"Call search_asset tool with {request.catalog} or {request.project} as container to provide a list of all existing assets",
+        )
     if not request.catalog and not request.project:
         error_msg = "Container identifier cannot be empty. Please provide either catalog or project id or name."
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg,
+            remediation_steps="Call list_containers tool with container_type = 'all' to provide a list of all existing containers to choose from",
+        )
     if request.catalog and request.project:
         error_msg = "Both container identifiers cannot be provided. Please provide either catalog or project id or name."
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg,
+            remediation_steps=f"Choose one of {request.catalog} or {request.project}",
+        )
 
     LOGGER.info(
         "Starting get asset details search with asset: '%s', catalog id: '%s' and project id: '%s'",

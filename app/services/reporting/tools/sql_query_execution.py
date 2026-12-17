@@ -64,7 +64,7 @@ def _validate_sql_query(sql_query: str) -> str:
         parsed = sqlglot.parse(trimmed)
     except errors.ParseError as e:
         LOGGER.info(f"INVALID_QUERY: Failed to parse SQL: {e}")
-        raise ValidationError(
+        raise ValidationError(  # noqa: B904 # Baseline
             "INVALID_QUERY: SQL syntax error",
             remediation_steps=(
                 "Check the SQL syntax and ensure it is a valid SELECT statement. "

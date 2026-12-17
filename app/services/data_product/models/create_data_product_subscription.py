@@ -82,6 +82,9 @@ class CreateDataProductSubscriptionResponse(BaseResponseModel):
         description="The data product version ID this subscription is for.",
     )
     name: str | None = Field(default=None, description="Subscription name.")
-    description: str | None = Field(default=None, description="Subscription description.")
+    description: str | None = Field(
+        default=None, description="Subscription description."
+    )
+
 
 # Made with Bob

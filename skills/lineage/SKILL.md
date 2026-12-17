@@ -1,6 +1,6 @@
 ---
 name : lineage
-description : Use this skill to explore upstream/downstream data lineage and historical lineage changes through a guided 3-phase workflow - asset identification → lineage graph traversal → historical version comparison. Handles both direct lineage search and catalog-first lookup with ID conversion. Triggers when user asks about data relationships, sources, or consumers using phrases like - "what feeds", "what feeds into", "what feeds in", "where does X come from", "what sources", "what produces", "upstream", "downstream", "lineage", "impact analysis", "data pipeline", "trace this data", "what depends on", "what consumes", "what changed", "data flow", "source to target", "pipeline history", "lineage changes", "show lineage for", "get lineage of", "what is impacted"
+description : Use this skill to explore upstream/downstream data lineage, historical lineage changes, and SQL/transformation source code through a guided 4-phase workflow - asset identification → lineage graph traversal → historical version comparison → source code / transformation logic retrieval. Handles both direct lineage search and catalog-first lookup with ID conversion. Triggers when user asks about data relationships, sources, consumers, SQL, or transformation logic using phrases like - "what feeds", "what feeds into", "what feeds in", "where does X come from", "what sources", "what produces", "upstream", "downstream", "lineage", "impact analysis", "data pipeline", "trace this data", "what depends on", "what consumes", "what changed", "data flow", "source to target", "pipeline history", "lineage changes", "show lineage for", "get lineage of", "what is impacted", "get lineage source code", "show source code", "view SQL", "transformation logic", "stored procedure code", "what does this procedure do", "what does this function do", "how is this column derived"
 
 ---
 
@@ -8,7 +8,7 @@ description : Use this skill to explore upstream/downstream data lineage and his
 
 ## Overview
 
-Use this skill any time the user wants to understand data flow, trace data origins, identify downstream impacts, or analyze how data pipelines have changed over time. This skill guides users through exploring data lineage relationships in a structured way, ensuring they understand the scope and depth of lineage traversal before executing queries.
+Use this skill any time the user wants to understand data flow, trace data origins, identify downstream impacts, analyze how data pipelines have changed over time, or inspect the underlying SQL and transformation logic of lineage assets (e.g. stored procedures, views, functions, column flows). This skill guides users through exploring data lineage relationships and extracting transformation logic in a structured way, ensuring proper asset identification before executing graph traversals or source code queries.
 
 ## Phase 0: Intent Detection and Entry Path Selection
 
@@ -29,6 +29,7 @@ Use when the user references a known catalog or project asset, or provides speci
 **Decision Logic**:
 - If user mentions "catalog" or "project" name → Use Path B (Catalog-First)
 - If user only provides asset name without container → Use Path A (Lineage-First)
+- If user asks for source code or transformation logic ("what does this procedure do?", "show SQL of view", "how is column derived?") → Identify asset in Phase 1, then proceed directly to Phase 4 (Source Code & Transformation Logic Retrieval).
 - If uncertain → Ask user to clarify or default to Path A
 
 ## Phase 1: Asset Identification
@@ -47,14 +48,13 @@ Locate the starting asset(s) in the lineage graph using the appropriate entry pa
    - `data_quality_operator` and `data_quality_value`: If user mentions quality thresholds
 </Step>
 <Step>
-2. The tool returns a list of matching lineage assets with their lineage IDs (either 64-character hexadecimal strings or UUID-format strings, e.g. `ffffffff-bbbb-dddd-cccc-aaaaaaaaaaaa`), names, types, and hierarchical paths.
+2. The tool returns the matching lineage assets as LDF text in `lineage_graph` (or `No lineage assets found` when nothing matched). The lineage IDs (either 64-character hexadecimal strings or UUID-format strings, e.g. `ffffffff-bbbb-dddd-cccc-aaaaaaaaaaaa`) are in the `ID:` section, names in `NAME:`, hierarchy in `HP:`, and asset types on the node lines.
 </Step>
 <Step>
 3. Present the matched assets to the user in a clear format showing:
    - Asset name
    - Asset type
-   - Full hierarchical path (identity_key)
-   - Parent asset information if available
+   - Hierarchy from `HP:` (the last segment is the direct parent)
 </Step>
 <Step>
 4. If multiple assets match, ask the user to confirm which asset(s) they want to explore. If only one asset matches, confirm it's the correct one before proceeding.
@@ -150,8 +150,7 @@ Retrieve and present the upstream and downstream lineage relationships.
 </Step>
 <Step>
 5. The tool returns:
-   - `lineage_assets`: Complete list of assets in the lineage graph with metadata (name, type, tags, identity_key, parent info)
-   - `edges_in_view`: Connections showing data flow (format: "edge from: AssetA, to: AssetB, relation: RelationType")
+   - `lineage_graph`: The whole lineage graph as LDF (Lineage Data Format) text: assets as nodes with metadata, and the `E:` section with edges showing data flow (`N1>N2,N3` means data flows from N1 to N2 and N3)
    - `url`: Direct link to visualize the lineage graph in the UI
 </Step>
 </Steps>
@@ -164,7 +163,7 @@ Retrieve and present the upstream and downstream lineage relationships.
    - **Upstream Sources**: List assets that feed data into the queried asset, organized by hop level if possible
    - **Downstream Consumers**: List assets that consume data from the queried asset, organized by hop level if possible
    - **Transformation Steps**: Highlight any transformation or processing assets in the pipeline
-   - **Data Flow Connections**: Summarize key relationships from the edges_in_view
+   - **Data Flow Connections**: Summarize key relationships from the `E:` section of the LDF graph
 </Step>
 <Step>
 7. **ALWAYS include the UI visualization URL** in your response so users can explore the interactive lineage graph.
@@ -276,10 +275,66 @@ User: "Has anything changed in the pipeline for our revenue dashboard in the las
    - `base_version`: "2025-12-01T00:00:00Z" (later date)
    - `compared_version`: "2025-11-01T00:00:00Z" (earlier date)
 
+## Phase 4: Source Code & Transformation Logic Retrieval
+
+Use this phase when the user wants to see the actual SQL, stored procedure/function logic, view definitions, or column transformation expressions behind lineage assets.
+
+**Tool**: `get_lineage_source_code`
+
+### Trigger Questions & Scenarios
+- "Show me the source code for the procedure `borrow_book`"
+- "What does the function `returnstableint` actually do?"
+- "Show me the SQL behind view `CUSTOMERS_VIEW`"
+- "What is the transformation logic behind asset `CUSTOMER`?"
+- "What is the transformation expression for column flow `1 c1`?"
+
+### Steps
+
+<Steps>
+<Step>
+1. **Identify the Asset**: Obtain a valid lineage ID for the asset using Phase 1 (`search_lineage_assets` or `get_lineage_id`).
+   - For **Views**: A View asset itself might not directly contain snippet code; search for its corresponding `<name>_BODY` asset (e.g., `CUSTOMERS_VIEW_BODY`) if the view returns empty snippets.
+   - For **Column Flows**: Search for the `ColumnFlow` asset associated with the column mapping.
+</Step>
+<Step>
+2. **Execute Source Code Retrieval**: Call `get_lineage_source_code` with:
+   - `lineage_id`: The 64-character hexadecimal or UUID-format lineage ID from Phase 1.
+</Step>
+<Step>
+3. **Parse the Response**:
+   - `snippets`: List of source code snippets containing the DDL/SQL text (e.g. `CREATE PROCEDURE`, `CREATE FUNCTION`, `CREATE VIEW`).
+   - `transformation_desc`: Transformation expression string (e.g., `foo2.RETVAL := 42`), extracted from the `TRANSFORMATION_DESC` attribute.
+   - `attributes`: All asset attributes by name (e.g. `TRANSFORMATION_DESC`, `ORDER`, `CONNECTION`).
+   - `is_full_source`: If `True`, the snippet endpoint was unavailable and the full parent source code is returned with `start_position` and `end_position` indicating the snippet boundaries.
+   - `failed_snippet_ids`: Any snippets that could not be retrieved due to lineage service failure.
+</Step>
+<Step>
+4. **Present the Code/Logic**:
+   - Present the SQL code inside formatted code blocks (e.g., ```sql).
+   - If `transformation_desc` is present, highlight the transformation expression.
+   - Explain what the procedure, function, or transformation does in plain language to the user.
+</Step>
+</Steps>
+
+### Asset-Specific Guidelines
+- **Stored Procedures & Functions**: Contain full source code in `snippets` (e.g., `CREATE PROCEDURE ...`).
+- **Views**: Check the View asset. If no snippets are found, search for and retrieve the `_BODY` asset (e.g. `SALES_SUMMARY_VIEW_BODY`).
+- **ColumnFlow**: Logic is stored in `transformation_desc` / `attributes["TRANSFORMATION_DESC"]`, not in snippets.
+- **Tables & Columns**: Plain tables and columns do not carry source code; snippets and transformation_desc will be empty.
+
+### Example Workflow
+
+User: "What does the stored procedure `process_orders` do?"
+1. Call `search_lineage_assets(name_query="process_orders", asset_type="Procedure")`
+2. Extract lineage ID: `"01a1335c-89af-7025-a742-6ff722743302"`
+3. Call `get_lineage_source_code(lineage_id="01a1335c-89af-7025-a742-6ff722743302")`
+4. Extract SQL snippet from `snippets[0].source_code`
+5. Display the SQL and explain its business logic to the user.
+
 ## Important Guidelines
 
 ### Lineage ID Validation
-- **CRITICAL**: `get_lineage_graph` accepts lineage IDs in two formats:
+- **CRITICAL**: Lineage tools (`get_lineage_graph`, `get_lineage_source_code`) accept lineage IDs in two formats:
   - **64-character hexadecimal string** (legacy CPD format), e.g. `aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeee11111111112222`
   - **UUID format** (SaaS format), e.g. `ffffffff-bbbb-dddd-cccc-aaaaaaaaaaaa` (pattern: 8-4-4-4-12 hex chars separated by dashes)
 - Before calling `get_lineage_graph`, verify each lineage_id matches one of the above formats
@@ -312,10 +367,11 @@ User: "Has anything changed in the pipeline for our revenue dashboard in the las
 ## Skill Completion
 
 After completing the lineage exploration workflow:
-1. Summarize what was discovered (sources, consumers, changes)
-2. Provide the UI visualization link for further exploration
-3. Offer to explore related aspects (e.g., "Would you like to see the data quality metrics for these assets?")
+1. Summarize what was discovered (sources, consumers, changes, or source code/transformations)
+2. Provide the UI visualization link for further exploration (when graph traversal was performed)
+3. Offer to explore related aspects (e.g., "Would you like to see the data quality metrics for these assets?" or "Would you like to inspect the source code/transformation logic for any of these assets?")
 4. If historical comparison was performed, highlight the most significant changes
+5. If source code was retrieved, explain the logic and highlight relevant SQL constructs
 
 ---
 

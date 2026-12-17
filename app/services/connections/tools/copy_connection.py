@@ -80,7 +80,8 @@ async def _copy_connection(request: CopyConnectionRequest) -> CopyConnectionResp
         )
     else:
         raise ServiceError(
-            f"Could not copy connection {request.connection_name} from {source_catalog_id} catalog to {target_container_id} {request.target_container_type}"
+            f"Could not copy connection {request.connection_name} from {source_catalog_id} catalog to {target_container_id} {request.target_container_type}",
+            remediation_steps=f"Call search_connection tool with {request.connection_name} to confirm the connection exists and try again.",
         )
 
     return output

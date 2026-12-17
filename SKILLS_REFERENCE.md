@@ -17,6 +17,7 @@ This document provides a comprehensive list of all Model Context Protocol (MCP) 
     - [Metadata Onboarding and Enrichment Skill](#metadata-onboarding-and-enrichment-skill)
     - [Data Product Creation Skill](#data-product-creation-skill)
     - [Data Lineage Skill](#data-lineage-skill)
+    - [Metadata Import Skill](#metadata-import-skill)
     - [Data Quality Skill](#data-quality-skill)
     - [Data Quality Remediation Skill](#data-quality-remediation-skill)
     - [Curate Glossary Skill](#curate-glossary-skill)
@@ -170,6 +171,12 @@ In order to use the Data Intelligence skills with VS Code Copilot:
 | Skill Name | Description | Sample Prompts | pypi version | CPD version |
 |-----------|-------------|---------------|-------------|-------------|
 | lineage | Guides users through exploring upstream/downstream data lineage and historical lineage changes via a 3-phase workflow: asset identification → lineage graph traversal → historical version comparison. Handles both direct lineage search and catalog-first lookup with ID conversion | "Show lineage for CUSTOMER_360" or "What feeds into the sales table?" or "Trace the customer_data asset in AgentTest project" or "What would break if we changed this table?" or "Where does this data come from originally?" or "Has anything changed in the pipeline since last month?" | >=1.1.0 | TBD |
+
+### Metadata Import Skill
+
+| Skill Name | Description | Sample Prompts | pypi version | CPD version |
+|-----------|-------------|---------------|-------------|-------------|
+| metadata-import | Guides users through importing asset metadata and/or lineage from a data source via a guided workflow: data source definition identification → connection selection → project setup (conditional, copies catalog connections into a project) → goal selection (assets, lineage, or both) → connection technology check and advanced options → discovery scope → lineage scope → external files → metadata import creation and run. Users can start from any phase, and the skill also supports updating an existing metadata import (description, discovery scope, tags, import type, reimport and import options) | "Import metadata from our PostgreSQL database" or "Scan my Azure SQL datasource for lineage" or "Create a metadata import for the Finance connection" or "Import assets and lineage for my Snowflake data" or "Update the scope of my metadata import" or "Change the description of metadata import X" | >=1.8.0 | TBD |
 
 ### MDI Job Control Skill
 

@@ -42,7 +42,10 @@ async def _find_container(request: FindContainerRequest) -> FindContainerRespons
     if not request.container_id_or_name or request.container_id_or_name.strip() == "":
         error_msg = "container_id_or_name cannot be empty"
         LOGGER.error(error_msg)
-        raise ServiceError(error_msg)
+        raise ServiceError(
+            error_msg,
+            remediation_steps="Call list_containers tool with container_type = 'all' to provide a list of all existing containers to choose from",
+        )
 
     LOGGER.info(
         "Starting find_container with container_id_or_name: '%s' and container_type: '%s'",

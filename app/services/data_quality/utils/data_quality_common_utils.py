@@ -158,7 +158,15 @@ async def _find_data_quality_rules(
             "An unexpected exception occurs during finding data quality rules. (Cause=%s)",
             str(ese),
         )
-        raise ServiceError(f"Finding data quality rules failed due to: {ese!s}")  # noqa: B904 # Baseline
+        raise ServiceError(  # noqa: B904 # Baseline
+            f"Finding data quality rules failed due to: {ese!s}",
+            remediation_steps=(
+                "Invoke the `get_container` tool with container_type 'project' to resolve the correct "
+                "project_id from the project name (or `list_containers` to list the projects available "
+                "to the user), then retry with that project_id. If the project_id is valid and the error "
+                "persists, inform the user that the search service is currently unavailable."
+            ),
+        )
 
     response_dict: Dict[str, Any] = response if isinstance(response, dict) else {}  # noqa: UP006 # Baseline
     rows = response_dict.get("rows", [])
@@ -203,7 +211,11 @@ async def _find_data_quality_rule_id(
     )
     if not data_quality_rules:
         raise ServiceError(
-            f"Couldn't find any data quality rules with the name '{data_quality_rule_name}' in project with id '{project_id}'."
+            f"Couldn't find any data quality rules with the name '{data_quality_rule_name}' in project with id '{project_id}'.",
+            remediation_steps=(
+                "Invoke the `list_data_quality_rules` tool for this project to get the exact names and IDs "
+                "of the existing data quality rules, then retry with the correct rule name or ID."
+            ),
         )
     return data_quality_rules[0].data_quality_rule_id
 
@@ -241,7 +253,15 @@ async def _retrieve_data_quality_id_for_asset(
         )
     except ExternalAPIError:
         raise ServiceError(  # noqa: B904 # Baseline
-            f"Tool get_data_quality_for_asset call finishes unsuccessfully. Asset {asset_id} from {container_type} {container_id} has no data quality information."
+            f"Tool get_data_quality_for_asset call finishes unsuccessfully. Asset {asset_id} from {container_type} {container_id} has no data quality information.",
+            remediation_steps=(
+                "Invoke the `search_asset` tool (or `get_asset_details` if the asset name is known) to "
+                "resolve the correct asset_id, and the `get_container` tool to resolve the container_id "
+                "and its container_type ('project' or 'catalog'), then retry. If the values are correct, "
+                "the asset may not have been profiled or assessed yet; inform the user that it has no "
+                "data quality information. If the error looks transient (for example a timeout or a "
+                "5xx response), retry once before reporting it."
+            ),
         )
 
     response_dict: Dict[str, Any] = response if isinstance(response, dict) else {}  # noqa: UP006 # Baseline
@@ -249,7 +269,11 @@ async def _retrieve_data_quality_id_for_asset(
     if dq_id:
         return dq_id
     raise ServiceError(
-        f"Tool get_data_quality_for_asset call finishes unsuccessfully. Invalid data: '{response}'"
+        f"Tool get_data_quality_for_asset call finishes unsuccessfully. Invalid data: '{response}'",
+        remediation_steps=(
+            "Retry the request once. If it fails again, inform the user that the data quality "
+            "service returned an unexpected response."
+        ),
     )
 
 
@@ -382,7 +406,12 @@ async def _retrieve_data_quality(
     ]
     if len(scores) == 0:
         raise ServiceError(
-            "Tool get_data_quality_for_asset call finishes unsuccessfully. Data quality score not found."
+            "Tool get_data_quality_for_asset call finishes unsuccessfully. Data quality score not found.",
+            remediation_steps=(
+                "The asset has no current data quality score. Inform the user that data quality "
+                "analysis needs to be run on this asset before scores are available. "
+                "Do not retry the same request."
+            ),
         )
     score = scores[0]
 
@@ -643,7 +672,7 @@ async def _retrieve_data_quality_bulk(
         raise ServiceError(  # noqa: B904 # Baseline
             "[DQ] Failed to retrieve bulk data quality scores.",
             remediation_steps=(
-                "Fall back to calling `get_data_quality_for_asset` individually for each asset."
+                "Fall back to calling `get_data_quality` individually for each asset."
             ),
         )
 
@@ -850,7 +879,11 @@ async def run_data_quality_rule(
             str(ese),
         )
         raise ServiceError(  # noqa: B904 # Baseline
-            f"The execution of data quality rule '{data_quality_rule_id}' failed due to: {ese!s}"
+            f"The execution of data quality rule '{data_quality_rule_id}' failed due to: {ese!s}",
+            remediation_steps=(
+                "Verify the rule ID using the `list_data_quality_rules` tool and make sure the user "
+                "has permission to run rules in this project, then retry."
+            ),
         )
 
     # Get the rule name if it was provided as a name (not UUID)
@@ -939,7 +972,11 @@ async def set_validates_data_quality_of_relation(
         )
     except ExternalAPIError as ese:
         raise ServiceError(  # noqa: B904 # Baseline
-            f"setting validates_data_quality_of relation failed due to {ese!s}."
+            f"setting validates_data_quality_of relation failed due to {ese!s}.",
+            remediation_steps=(
+                "Verify that the data quality rule and the data asset exist in the project and that the "
+                "column name is valid, then retry."
+            ),
         )
     response_dict: Dict[str, Any] = response if isinstance(response, dict) else {}  # noqa: UP006 # Baseline
     existing_relationship_found = False
@@ -1009,7 +1046,11 @@ async def find_data_quality_dimension_id(data_quality_dimension_name: str) -> st
     if result_id:
         return result_id
     raise ServiceError(
-        f"Couldn't find any data quality dimension with the name '{data_quality_dimension_name}'"
+        f"Couldn't find any data quality dimension with the name '{data_quality_dimension_name}'",
+        remediation_steps=(
+            "Retry `create_data_quality_rule` without data_quality_dimension_name, or with a standard "
+            "dimension name such as 'Completeness' or 'Validity'."
+        ),
     )
 
 
@@ -1059,7 +1100,11 @@ async def find_dataset_column(
     if result_id:
         return result_id
     raise ServiceError(
-        f"Couldn't find any matching column with the name '{column_name}' in data asset '{dataset_id}' in project '{project_id}'"
+        f"Couldn't find any matching column with the name '{column_name}' in data asset '{dataset_id}' in project '{project_id}'",
+        remediation_steps=(
+            "Check the column names of the data asset (for example with the search tools) and retry "
+            "with an exact column name. If the column name is unknown, ask the user to provide it."
+        ),
     )
 
 
@@ -1169,7 +1214,11 @@ async def create_data_quality_rule_from_sql_query(
 
     if await _find_data_quality_rules(project_id, data_quality_rule_name, True):
         raise ServiceError(
-            f"A data quality rule with name '{data_quality_rule_name}' already exists in project with '{project_id_or_name}'. Please provide a different name."
+            f"A data quality rule with name '{data_quality_rule_name}' already exists in project with '{project_id_or_name}'. Please provide a different name.",
+            remediation_steps=(
+                "Retry with a different data_quality_rule_name. If the user intended to use the existing "
+                "rule, invoke `run_data_quality_rule` with that rule name instead."
+            ),
         )
 
     data_quality_dimension_id = None
@@ -1196,14 +1245,24 @@ async def create_data_quality_rule_from_sql_query(
             str(ese),
         )
         raise ServiceError(  # noqa: B904 # Baseline
-            f"Creation of data quality rule: '{data_quality_rule_name}' failed due to {ese!s}."
+            f"Creation of data quality rule: '{data_quality_rule_name}' failed due to {ese!s}.",
+            remediation_steps=(
+                "Invoke the `search_connection` tool to verify that the connection exists in the project "
+                "and to get its exact name, and the `get_container` tool to verify the project, then "
+                "retry. If both are valid, ask the user to confirm the SQL query is correct for the "
+                "data source, then retry."
+            ),
         )
 
     response_dict: Dict[str, Any] = response if isinstance(response, dict) else {}  # noqa: UP006 # Baseline
     data_quality_rule_id = response_dict.get("id")
     if not data_quality_rule_id:
         raise ServiceError(
-            f"Failed to create data quality rule: '{data_quality_rule_name}'. No rule ID returned."
+            f"Failed to create data quality rule: '{data_quality_rule_name}'. No rule ID returned.",
+            remediation_steps=(
+                "Invoke `list_data_quality_rules` for the project to check whether the rule was created "
+                "before retrying, to avoid creating a duplicate."
+            ),
         )
 
     return DataQualityRule(

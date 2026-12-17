@@ -7,8 +7,6 @@ from pydantic import BaseModel
 from pydantic import Field
 from app.shared.models import BaseResponseModel
 
-from app.services.lineage.models.lineage_asset import LineageAsset
-
 
 class GetLineageGraphRequest(BaseModel):
     lineage_ids: Union[str, List[str]] = Field(  # noqa: UP006, UP007 # Baseline
@@ -54,13 +52,10 @@ class GetLineageGraphRequest(BaseModel):
 
 
 class GetLineageGraphResponse(BaseResponseModel):
-    lineage_assets: List[LineageAsset] = Field(  # noqa: UP006 # Baseline
-        ..., description="List of all assets in the lineage graph"
-    )
-    edges_in_view: Optional[List[str]] = Field(  # noqa: UP006, UP045 # Baseline
-        ...,
-        description="Connections between assets showing data flow in format: 'from edge: AssetA, to: AssetB, relation: RelationType'",
-    )
     url: str = Field(
-        ..., description="Direct link to visualize this lineage graph in the UI"
+        default="", description="Direct link to visualize this lineage graph in the UI"
+    )
+    lineage_graph: str | None = Field(
+        default=None,
+        description="Lineage graph in LDF (Lineage Data Format) — a compact text representation of assets and edges optimized for LLM analysis.",
     )

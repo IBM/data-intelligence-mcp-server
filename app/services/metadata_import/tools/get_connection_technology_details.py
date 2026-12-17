@@ -36,7 +36,9 @@ from app.shared.logging import LOGGER, auto_context
 from app.shared.utils.tool_helper_service import tool_helper_service
 
 
-def get_phases_for_technology(technology: str | None, scanner: str | None = None) -> list[str]:  # noqa: PLR0911 # Baseline
+def get_phases_for_technology(  # noqa: PLR0911 # Baseline
+    technology: str | None, scanner: str | None = None
+) -> list[str]:  # noqa: PLR0911 # Baseline
     """
     Get the lineage scanning phases for a given technology and scanner.
 
@@ -83,9 +85,7 @@ def get_phases_for_technology(technology: str | None, scanner: str | None = None
         Technology.POWER_BI_LOCAL.value,
     ]
 
-    processing_of_external_inputs_and_dictionary_technologies = [
-        Technology.SAS.value
-    ]
+    processing_of_external_inputs_and_dictionary_technologies = [Technology.SAS.value]
 
     processing_of_all_inputs_only_technologies = [
         Technology.IBM_DATA_STAGE.value,
@@ -135,7 +135,10 @@ def get_phases_for_technology(technology: str | None, scanner: str | None = None
             LineageScanningPhases.PROCESSING_OF_EXTERNAL_INPUTS.value,
         ]
 
-    if technology in extraction_and_processing_of_extracted_inputs_and_dictionary_technologies:
+    if (
+        technology
+        in extraction_and_processing_of_extracted_inputs_and_dictionary_technologies
+    ):
         return [
             LineageScanningPhases.DICTIONARY_PROCESSING.value,
             LineageScanningPhases.EXTRACTION_OF_TRANSFORMATIONS.value,
@@ -145,7 +148,9 @@ def get_phases_for_technology(technology: str | None, scanner: str | None = None
     return []
 
 
-def get_asset_expansion_set(technology: str | None, scanner: str | None = None) -> ImportedAssetTypes:  # noqa: PLR0911 # Baseline
+def get_asset_expansion_set(  # noqa: PLR0911 # Baseline
+    technology: str | None, scanner: str | None = None
+) -> ImportedAssetTypes:  # noqa: PLR0911 # Baseline
     """
     Get the asset expansion set for a given technology and scanner.
 
@@ -272,7 +277,9 @@ async def get_dsd_info(dsd_name: str) -> SearchDataSourceDefinitionResponse:
     return dsd
 
 
-async def get_connection_technology(connection_id: str, container_id: str) -> tuple[str, str | None]:
+async def get_connection_technology(
+    connection_id: str, container_id: str
+) -> tuple[str, str | None]:
     """Get the technology/scanner name for a connection."""
     params = {"project_id": container_id}
 
@@ -297,36 +304,57 @@ async def get_connection_technology(connection_id: str, container_id: str) -> tu
             ),
         )
 
-    datasource_type_name = await get_datasource_type_name(datasource_type_id=datasource_type)
+    datasource_type_name = await get_datasource_type_name(
+        datasource_type_id=datasource_type
+    )
     return datasource_type_name, dsd_name
 
-async def _get_connection_technology_details(request: GetConnectionTechnologyDetailsRequest) -> GetConnectionTechnologyDetailsResponse:
+
+async def _get_connection_technology_details(
+    request: GetConnectionTechnologyDetailsRequest,
+) -> GetConnectionTechnologyDetailsResponse:
     LOGGER.info(
         "Calling tool 'get_connection_technology_details' - projectName=%s, connectionName=%s",
         request.project_name,
         request.connection_name,
     )
     project_id = await find_project_id(request.project_name)
-    connection_id = await find_connection_id(request.connection_name, project_id, "project")
+    connection_id = await find_connection_id(
+        request.connection_name, project_id, "project"
+    )
 
-    technology, dsd_name = await get_connection_technology(connection_id=connection_id, container_id=project_id)
+    technology, dsd_name = await get_connection_technology(
+        connection_id=connection_id, container_id=project_id
+    )
     dsd: SearchDataSourceDefinitionResponse | None = None
     if dsd_name:
         try:
             dsd = await get_dsd_info(dsd_name)
         except Exception:
-            LOGGER.warning("DSD '%s' referenced by connection '%s' was not found; continuing with dsd=None", dsd_name, request.connection_name)
+            LOGGER.warning(
+                "DSD '%s' referenced by connection '%s' was not found; continuing with dsd=None",
+                dsd_name,
+                request.connection_name,
+            )
 
     uses_unified_discovery = uses_unified_lineage_discovery(technology)
     only_manual_inputs = uses_only_manual_inputs(technology)
 
-    dsd_message = "It is not mapped to any datasource definition. Please create one manually." if not dsd else f'It is mapped to {dsd_name} datasource definition.'
-    uses_lineage_for_discovery_message = "" if not uses_unified_discovery else "This technology uses Unified lineage for discovery."
+    dsd_message = (
+        "It is not mapped to any datasource definition. Please create one manually."
+        if not dsd
+        else f"It is mapped to {dsd_name} datasource definition."
+    )
+    uses_lineage_for_discovery_message = (
+        ""
+        if not uses_unified_discovery
+        else "This technology uses Unified lineage for discovery."
+    )
 
     message = (
-        f'The {request.connection_name} connection in project {request.project_name} is of type \'{technology}\'. '
-        f'{dsd_message} '
-        f'{uses_lineage_for_discovery_message} '
+        f"The {request.connection_name} connection in project {request.project_name} is of type '{technology}'. "
+        f"{dsd_message} "
+        f"{uses_lineage_for_discovery_message} "
     )
 
     LOGGER.info("Returning user-friendly message: %s", message)
@@ -335,11 +363,17 @@ async def _get_connection_technology_details(request: GetConnectionTechnologyDet
         project_id=project_id,
         connection_id=connection_id,
         dsd=dsd,
-        imported_asset_types=get_asset_expansion_set(technology=None if not dsd else dsd.datasource_type_name, scanner=technology),
-        scan_phases=get_phases_for_technology(technology=None if not dsd else dsd.datasource_type_name, scanner=technology),
+        imported_asset_types=get_asset_expansion_set(
+            technology=None if not dsd else dsd.datasource_type_name, scanner=technology
+        ),
+        scan_phases=get_phases_for_technology(
+            technology=None if not dsd else dsd.datasource_type_name, scanner=technology
+        ),
         uses_unified_lineage_discovery=uses_unified_discovery,
         uses_only_manual_inputs=only_manual_inputs,
-        technology=technology)
+        technology=technology,
+    )
+
 
 @service_registry.tool(
     name="get_connection_technology_details",
@@ -355,13 +389,20 @@ async def _get_connection_technology_details(request: GetConnectionTechnologyDet
     meta={"version": "1.0", "service": "metadata_import"},
     annotations={
         "title": "Get technology details for Metadata Import Setup from a connection in a Project",
-        "readOnlyHint": True
-    }
+        "readOnlyHint": True,
+    },
 )
 @auto_context
 async def get_connection_technology_details(
-    project_name: Annotated[str, Field(description="Name of the project where the metadata import will be created.")],
-    connection_name: Annotated[str, Field(description="Name of the connection to use for the metadata import.")],
+    project_name: Annotated[
+        str,
+        Field(
+            description="Name of the project where the metadata import will be created."
+        ),
+    ],
+    connection_name: Annotated[
+        str, Field(description="Name of the connection to use for the metadata import.")
+    ],
 ) -> GetConnectionTechnologyDetailsResponse:
     """
     Wrapper that expands GetConnectionTechnologyDetailsRequest object into individual parameters.
@@ -371,8 +412,7 @@ async def get_connection_technology_details(
         connection_name: Name of the connection
     """
     request = GetConnectionTechnologyDetailsRequest(
-        connection_name=connection_name,
-        project_name=project_name
+        connection_name=connection_name, project_name=project_name
     )
 
     # Call the original get_connection_technology_details function

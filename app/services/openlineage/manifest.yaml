@@ -1,0 +1,44 @@
+service:
+  name: openlineage
+  description: "Tools for managing OpenLineage technology templates and namespace mappings."
+system_instructions: |
+  This service provides 4 tools to manage OpenLineage scanner configuration in watsonx.data intelligence.
+  They are used by the OpenLineage skill to ensure that technology templates and namespace mappings are
+  correctly configured before ingesting OpenLineage JobEvents.
+
+  Tools overview:
+  - list_technology_templates            — search for technology templates by name/type, or get one by template_id
+  - create_or_update_technology_template — create a custom template (omit template_id) or update the
+                                           layers/names of a CUSTOM template (provide template_id; never predefined)
+  - list_namespace_mappings              — search for namespace mappings by namespace/technology, or get one by mapping_id
+  - create_or_update_namespace_mapping   — create a mapping linking a namespace to a template (omit mapping_id)
+                                           or update fields of an existing mapping (provide mapping_id)
+
+  Decision workflow for the OpenLineage skill:
+  1. Call list_technology_templates (query=<technology name>) to find existing templates.
+  2. If a template is found, compare its layers to the user's hierarchy.
+     - If layers match: proceed directly to namespace mapping check.
+     - If layers don't match:
+       a. First offer Option 1: ask the user to adjust their hierarchy to match.
+       b. If user cannot adjust and template type is 'custom': check usage, offer Option 2
+          (create_or_update_technology_template with template_id). NEVER update predefined templates.
+       c. Otherwise offer Option 3: create new template + new namespace.
+  3. Call list_namespace_mappings (query=<namespace prefix>) to find existing mappings.
+     Check both exact and prefix matches — a 'postgresql://' prefix mapping covers all
+     'postgresql://host:port/db' namespaces, so no new mapping is needed.
+     Mapping resolution rules:
+     - Exact mappings have priority over prefix mappings, so creating an exact mapping is a way to
+       override the behaviour of a broader prefix mapping for one specific namespace.
+     - Predefined mappings can be overridden by custom ones.
+  4. If no mapping covers the namespace: call create_or_update_namespace_mapping (without mapping_id).
+  5. Once mappings are confirmed, proceed with JobEvent generation.
+
+  Key rules:
+  - NEVER call create_or_update_technology_template with template_id on a 'predefined' or
+    'predefined_with_specific_handling' template.
+  - Prefer 'prefix' matching_mode for namespace mappings to minimise total mapping count.
+  - Use 'dataset' namespace_type for data sources/targets; 'job' for ETL process namespaces.
+  - Include default_port when the port is NOT part of the namespace string in OpenLineage events.
+  - If creating a technology template fails due to duplicate branch_name: append a timestamp and retry.
+  - If creating a namespace mapping fails with 'namespace already mapped': retrieve and verify the existing mapping.
+  - In create mode all required fields must be supplied; in update mode supply only the fields being changed.

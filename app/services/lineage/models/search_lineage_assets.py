@@ -4,9 +4,7 @@
 
 from pydantic import BaseModel, Field, model_validator  # noqa: I001 # Baseline
 from app.shared.models import BaseResponseModel
-from typing import List, Optional  # noqa: UP035 # Baseline
-
-from app.services.lineage.models.lineage_asset import LineageAsset
+from typing import Optional
 
 # Sentinel value for data_quality_value indicating no value was provided
 # This is outside the valid range (0.0-100.0) and is used to work around
@@ -107,9 +105,13 @@ class SearchLineageAssetsRequest(BaseModel):
 
 
 class SearchLineageAssetsResponse(BaseResponseModel):
-    """Search lineage assets response  model"""
+    """Search lineage assets response model"""
 
-    lineage_assets: List[LineageAsset] = Field(  # noqa: UP006 # Baseline
-        ..., description="List of lineage assets."
+    lineage_graph: str | None = Field(
+        default=None,
+        description="Search results in LDF (Lineage Data Format) — a compact text representation of matching assets with full metadata optimized for LLM analysis.",
     )
-    response_is_complete: bool
+    response_is_complete: bool = Field(
+        default=True,
+        description="Whether all matching results are included in the response.",
+    )

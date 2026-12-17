@@ -8,7 +8,8 @@ from difflib import get_close_matches
 from typing import Any, Dict, List, Optional, Annotated  # noqa: UP035 # Baseline
 from pydantic import Field
 
-from app.services.lineage.models.lineage_asset import LineageAsset, QualityScore
+from fastmcp.tools import ToolResult
+from app.services.lineage.models.lineage_asset import QualityScore
 from app.services.lineage.models.search_lineage_assets import (
     SearchLineageAssetsRequest,
     SearchLineageAssetsResponse,
@@ -21,7 +22,12 @@ from app.services.lineage.constants import (
     SERVICE_UNAVAILABLE_FLAG,
     SERVICE_UNAVAILABLE_MESSAGE,
 )
-from app.services.lineage.utils import handle_500_error
+from app.services.lineage.ldf_guide import LDF_SEARCH_GUIDE
+from app.services.lineage.utils import (
+    graph_to_ldf,
+    handle_500_error,
+    search_lineage_assets_tool_result,
+)
 from app.services.stubs import caller_context, trigger_interrupt_with_ui
 from app.shared.exceptions.base import ExternalAPIError, ServiceError, ValidationError
 from app.shared.logging import LOGGER, auto_context
@@ -513,95 +519,13 @@ def clean_str(val: Optional[str], default: str = "") -> str:  # noqa: UP045 # Ba
     return val.strip()
 
 
-def _transform_lineage_assets(
-    lineage_assets: list[dict[str, Any]],
-) -> list[LineageAsset]:
-    """
-    Transforms list of dictionaries with lineage assets to list of LineageAsset objects.
-
-    Args:
-        lineage_assets (list[dict[str, Any]]): List of dictionaries with lineage assets.
-
-    Returns:
-        list[LineageAsset]: List of LineageAsset objects.
-    """
-    lineage_assets_model = []
-    for asset in lineage_assets:
-        # Extract parent data if available
-        parent_name = None
-        parent_type = None
-        path = None
-        if asset.get("hierarchical_path"):
-            path = "/".join(
-                item.get("name", "")
-                for item in reversed(asset["hierarchical_path"][1:])
-            )
-            path = path.replace("|", "/")
-            parent_data = asset["hierarchical_path"][-1]
-            parent_name = parent_data.get("name")
-            parent_type = parent_data.get("type")
-
-        # Create LineageAsset with parent information
-        lineage_asset = LineageAsset(
-            id=asset.get("id", ""),
-            name=asset.get("name", ""),
-            type=asset.get("type", ""),
-            tags=asset.get("tags", []),
-            identity_key=path,
-            parent_name=parent_name,
-            parent_type=parent_type,
-        )
-        lineage_assets_model.append(lineage_asset)
-    return lineage_assets_model
-
-
-def _format_lineage_assets_for_table(assets: list) -> list:
-    return [
-        {
-            "Name": item.name,
-            "Type": item.type,
-            "Path": item.identity_key,
-        }
-        for item in assets
-    ]
-
-
-def _handle_asset_selection_and_filters(
-    response_count: int,
-    lineage_assets_model: list,
-    filter_not_found_list: list,
-) -> list:
-    """
-    Handles UI table selector for asset selection and displays filter warnings.
-
-    Args:
-        response_count: Total count of assets found
-        lineage_assets_model: List of LineageAsset objects
-        filter_not_found_list: List of filters that could not be applied
-
-    Returns:
-        list: Selected assets if user made a selection, otherwise original list
-    """
-    end_lineage_list = lineage_assets_model
-
-    if response_count > 0:
-        selected_assets = ui_message_context.send_table_selector_msg(
-            tool_name="search_lineage_assets",
-            data=lineage_assets_model,
-            formatted_data=_format_lineage_assets_for_table(lineage_assets_model),
-            title="Assets",
-            unique_keys=["Name", "Path"],
-        )
-        if selected_assets is not None:
-            end_lineage_list = selected_assets
-
+def _warn_about_unused_filters(filter_not_found_list: list[str]) -> None:
+    """Show a UI message listing the filters that could not be applied."""
     if filter_not_found_list:
         ui_message_context.add_text_ui_message(
             tool_name="search_lineage_assets",
             text=f"We could not use filter(s): {', '.join(filter_not_found_list)}",
         )
-
-    return end_lineage_list
 
 
 def _prepare_cleaned_parameters(request: SearchLineageAssetsRequest) -> dict:
@@ -761,7 +685,7 @@ async def _search_lineage_assets(
         params["dsd_id"],
         params["dsd_name"],
     ):
-        return SearchLineageAssetsResponse(lineage_assets=[], response_is_complete=True)
+        return SearchLineageAssetsResponse(response_is_complete=True)
 
     # Prepare filters
     filter_not_found_list = []
@@ -785,24 +709,27 @@ async def _search_lineage_assets(
     # Check if service is unavailable (500 error)
     if response.get(SERVICE_UNAVAILABLE_FLAG):
         return SearchLineageAssetsResponse(
-            lineage_assets=[],
-            response_is_complete=True,
             success=False,
             error=SERVICE_UNAVAILABLE_MESSAGE,
         )
 
     # Process results
     lineage_assets = response.get("lineage_assets", [])
-    response_count = response.get("total_count", "")
-    lineage_assets_model = _transform_lineage_assets(lineage_assets=lineage_assets)
+    response_count = response.get("total_count", 0)
     response_is_complete = response_count <= 10  # noqa: PLR2004 # Baseline
 
-    end_lineage_list = _handle_asset_selection_and_filters(
-        response_count, lineage_assets_model, filter_not_found_list
-    )
+    _warn_about_unused_filters(filter_not_found_list)
+
+    # Map search response to LDF format: wrap assets under assets_in_view key
+    # (graph_to_ldf expects assets_in_view + edges_in_view).
+    # With no assets the converter would return an empty graph skeleton, so skip it.
+    ldf_text = None
+    if lineage_assets:
+        ldf_text = graph_to_ldf({"assets_in_view": lineage_assets, "edges_in_view": []})
 
     return SearchLineageAssetsResponse(
-        lineage_assets=end_lineage_list, response_is_complete=response_is_complete
+        lineage_graph=ldf_text,
+        response_is_complete=response_is_complete,
     )
 
 
@@ -814,56 +741,32 @@ async def _search_lineage_assets(
     },
     tags={"lineage"},
     description="""Use this tool when you need to search for assets in the Lineage system based on name and optional filters.
-    
-    This tool finds lineage assets matching the provided name query, with filtering
-    by technology name, asset type, and Data Source Definition (DSD). Results are sorted by relevance, with exact matches first.
-    Use filters only if user mentions them. Try to find the best match for filters.
-    Do not shorten the results. Returns an empty list if no query or filters are given.
-    Method can return an empty list if no assets where found or if user has input no data.
-    If user did not specify a filter do not send 'null' as string - use None or '' instead.
-    
-    **REQUIRED FIRST STEP**: Searches for assets by name and returns their lineage IDs.
-    
-    **CRITICAL**: This tool MUST be called before get_lineage_graph when you have:
-    - Asset names (e.g., "customer_table", "sales_data")
-    - Partial asset names or search patterns
-    - Any non-hexadecimal identifier
-    
-    This tool converts human-readable asset names into lineage IDs required by get_lineage_graph.
-    Two ID formats may be returned depending on the deployment:
-    - 64-character hexadecimal string (legacy CPD format)
-    - UUID format (SaaS format), e.g. "ffffffff-bbbb-dddd-cccc-aaaaaaaaaaaa"
-    Results include the lineage ID in the 'id' field of each asset.
-    User can ask to compare the state of the asset between two versions returned by list_lineage_versions - use
-    the dates fields then. Otherwise the dates field should be none.
-    
-    Workflow:
-    1. Call this tool with asset name → Get lineage ID from results
-    2. Pass the lineage ID to get_lineage_graph → Get lineage graph
-    
-    Returns: Search results containing:
-            - lineage_assets: List of matching assets with properties:
-                * id: **lineage ID** (use this for get_lineage_graph — either 64-char hex or UUID format)
-                * name: Display name of the asset
-                * type: Asset type classification
-                * tags: Associated tags
-                * identity_key: Resource identity key with parent hierarchy
-                * parent_name: Name of the parent asset
-                * parent_type: Type of the parent asset
-            - response_is_complete: Boolean indicating whether all results are included
-    
-    Raises:
-        ExternalServiceError: When the API request fails (non-200 status code)
-        ToolProcessFailedError: When the response is missing expected data
-    
-    Notes:
-        - Returns an empty list if no query or filters are provided
-        - Returns an empty list if no matching assets are found
-        - Use None or empty string for unspecified optional filters (not "null" string)
-        - Apply filters only when explicitly mentioned by the user
-        - **Extract the 'id' field from results to use with get_lineage_graph**
-        - If user wants related assets call get_lineage_graph after this tool
-    """,  # noqa: W293 # Baseline
+
+This tool finds lineage assets matching the provided name query, with filtering by technology name, asset type, and Data Source Definition (DSD). Results are sorted by relevance, with exact matches first.
+Use filters only if user mentions them. Try to find the best match for filters.
+Do not shorten the results.
+If user did not specify a filter do not send 'null' as string - use None or '' instead.
+
+**REQUIRED FIRST STEP**: Searches for assets by name and returns their lineage IDs.
+This tool MUST be called before get_lineage_graph when you have asset names, partial names, search patterns or any other identifier that is not a lineage ID.
+It converts human-readable asset names into the lineage IDs (64-character hexadecimal or UUID format, depending on the deployment) required by get_lineage_graph.
+User can ask to compare the state of the asset between two versions returned by list_lineage_versions - use the dates fields then. Otherwise the dates field should be none.
+
+Workflow:
+1. Call this tool with asset name -> get the lineage ID from the ID: section of the results
+2. Pass the lineage ID to get_lineage_graph -> get lineage graph
+
+Returns: Two text blocks:
+- 1st block: Matching assets in LDF (Lineage Data Format) as raw text, with full metadata. The text `No lineage assets found` is returned instead when nothing matched.
+- 2nd block: `response_is_complete: true|false` - whether all results are included
+
+Notes:
+- Returns `No lineage assets found` if no query or filters are provided
+- Use None or empty string for unspecified optional filters (not "null" string)
+- Apply filters only when explicitly mentioned by the user
+- If user wants related assets call get_lineage_graph after this tool
+"""
+    + LDF_SEARCH_GUIDE,
 )
 @auto_context
 async def search_lineage_assets(  # noqa: PLR0913 # Baseline
@@ -928,8 +831,8 @@ async def search_lineage_assets(  # noqa: PLR0913 # Baseline
             description="ISO 8601 dates to validate if assets were available in that version. Used when comparing versions"
         ),
     ] = None,
-) -> SearchLineageAssetsResponse:
-    """Wrapper for search_lineage_assets."""
+) -> ToolResult:
+    """Wrapper for search_lineage_assets. Returns raw LDF text and completeness flag as text blocks."""
 
     request = SearchLineageAssetsRequest(
         name_query=name_query,
@@ -947,4 +850,5 @@ async def search_lineage_assets(  # noqa: PLR0913 # Baseline
     )
 
     # Call the original search_lineage_assets function
-    return await _search_lineage_assets(request)
+    response = await _search_lineage_assets(request)
+    return search_lineage_assets_tool_result(response)

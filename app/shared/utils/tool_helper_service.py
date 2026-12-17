@@ -63,10 +63,18 @@ class ToolHelperService:
         self.ui_base_url = settings.ui_url
         self.http_client = get_http_client()
 
+    @staticmethod
+    def _build_headers(
+        headers: Optional[Dict[str, str]],  # noqa: UP006, UP045 # Baseline
+        content_type: str = JSON_CONTENT_TYPE,
+    ) -> Dict[str, str]:  # noqa: UP006 # Baseline
+        """Return a per-call headers copy (or defaults) so the caller's dict is never mutated with the user's token."""
+        return dict(headers) if headers else create_default_headers(content_type)
+
     async def execute_get_request(
         self,
         url: str,
-        headers: Dict[str, str] = create_default_headers(),  # noqa: UP006 # Baseline
+        headers: Optional[Dict[str, str]] = None,  # noqa: UP006, UP045 # Baseline
         params: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         tool_name: Optional[str] = None,  # noqa: UP045 # Baseline
     ) -> Dict[str, Any] | bytes:  # noqa: UP006 # Baseline
@@ -87,7 +95,10 @@ class ToolHelperService:
             ExternalAPIError: If the request fails
             ServiceError: If the response status code is 404
         """
-        headers["Authorization"] = await get_access_token()
+        headers = self._build_headers(headers)
+        access_token = await get_access_token()
+        if access_token:
+            headers["Authorization"] = access_token
         try:
             response_json = await self.http_client.get(
                 url=url, headers=headers, params=params
@@ -102,7 +113,7 @@ class ToolHelperService:
         self,
         method: HTTPMethod,
         url: str,
-        headers: Dict[str, str],  # noqa: UP006 # Baseline
+        headers: Optional[Dict[str, str]],  # noqa: UP006, UP045 # Baseline
         json: Optional[Union[Dict[str, Any], List[Dict[str, Any]]]] = None,  # noqa: UP006, UP007, UP045 # Baseline
         data: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         params: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
@@ -130,6 +141,17 @@ class ToolHelperService:
         Raises:
             ExternalAPIError: If the request fails
         """
+        headers = self._build_headers(
+            headers,
+            JSON_PATCH_CONTENT_TYPE
+            if method is HTTPMethod.PATCH
+            else JSON_CONTENT_TYPE,
+        )
+        # When uploading files, httpx must set the Content-Type header itself so
+        # it can include the multipart boundary.  An explicit Content-Type (even
+        # application/json) causes the server to respond with HTTP 415.
+        if files is not None:
+            headers.pop("Content-Type", None)
         access_token = await get_access_token()
         if access_token:
             headers["Authorization"] = access_token
@@ -153,7 +175,7 @@ class ToolHelperService:
     async def execute_post_request(  # noqa: PLR0913 # Baseline
         self,
         url: str,
-        headers: Dict[str, str] = create_default_headers(),  # noqa: UP006 # Baseline
+        headers: Optional[Dict[str, str]] = None,  # noqa: UP006, UP045 # Baseline
         json: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         data: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         params: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
@@ -188,7 +210,7 @@ class ToolHelperService:
     async def execute_put_request(  # noqa: PLR0913 # Baseline
         self,
         url: str,
-        headers: Dict[str, str] = create_default_headers(),  # noqa: UP006 # Baseline
+        headers: Optional[Dict[str, str]] = None,  # noqa: UP006, UP045 # Baseline
         json: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         data: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         params: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
@@ -223,9 +245,7 @@ class ToolHelperService:
     async def execute_patch_request(  # noqa: PLR0913 # Baseline
         self,
         url: str,
-        headers: Dict[str, str] = create_default_headers(  # noqa: UP006 # Baseline
-            content_type=JSON_PATCH_CONTENT_TYPE
-        ),
+        headers: Optional[Dict[str, str]] = None,  # noqa: UP006, UP045 # Baseline
         json: Optional[Union[Dict[str, Any], List[Dict[str, Any]]]] = None,  # noqa: UP006, UP007, UP045 # Baseline
         data: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         params: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
@@ -268,7 +288,7 @@ class ToolHelperService:
     async def execute_delete_request(
         self,
         url: str,
-        headers: Dict[str, str] = create_default_headers(),  # noqa: UP006 # Baseline
+        headers: Optional[Dict[str, str]] = None,  # noqa: UP006, UP045 # Baseline
         params: Optional[Dict[str, Any]] = None,  # noqa: UP006, UP045 # Baseline
         tool_name: Optional[str] = None,  # noqa: UP045 # Baseline
     ) -> Dict[str, Any] | bytes:  # noqa: UP006 # Baseline
@@ -288,7 +308,10 @@ class ToolHelperService:
             ExternalAPIError: If the request fails
             ServiceError: If the response status code is 404
         """
-        headers["Authorization"] = await get_access_token()
+        headers = self._build_headers(headers)
+        access_token = await get_access_token()
+        if access_token:
+            headers["Authorization"] = access_token
         try:
             response_json = await self.http_client.delete(
                 url=url, headers=headers, params=params

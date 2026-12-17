@@ -82,7 +82,7 @@ async def _list_connection_paths(
     
     After calling this tool, use the returned schema list as the 'scope' parameter
     when calling create_or_update_metadata_import.
-    
+
     Returns: Response containing list of schema/table paths and count.
     """,  # noqa: W293 # Baseline
     tags={"list_connection", "metadata-import", "metadata_management_and_governance"},

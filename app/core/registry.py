@@ -12,6 +12,7 @@ from typing import Any, List, NamedTuple  # noqa: F401, UP035 # Baseline
 from functools import wraps
 from app.core.settings import settings
 from app.shared.logging.utils import LOGGER
+from app.shared.utils.tool_result import error_tool_result, is_tool_result_type
 
 # Tool name validation pattern: alphanumeric, underscore, hyphen, 1-64 chars
 TOOL_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
@@ -380,6 +381,9 @@ class ServiceRegistry:
         Returns:
             An instance of return_type with error information, or raises if unable to create
         """
+        if is_tool_result_type(return_type):
+            return error_tool_result(error_message, remediation_steps)
+
         if hasattr(typing, "get_origin") and typing.get_origin(return_type) is not None:
             return self._handle_generic_type(
                 return_type, error_message, remediation_steps

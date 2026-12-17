@@ -15,7 +15,7 @@ from app.services.tool_utils import (
     find_connection_id,
     find_catalog_id,
     find_metadata_import_id,
-    find_asset_id,
+    find_asset_id_exact_match,
 )
 from app.shared.logging import LOGGER, auto_context
 from app.shared.utils.tool_helper_service import tool_helper_service
@@ -49,7 +49,9 @@ async def _resolve_asset_names_to_ids(
             "Resolving asset name '%s' to ID in project %s", asset_name, project_id
         )
         try:
-            asset_id = await find_asset_id(asset_name, project_id, "project")
+            asset_id = await find_asset_id_exact_match(
+                asset_name, project_id, "project", max_retries=0
+            )
             asset_ids.append(asset_id)
             LOGGER.debug("Resolved asset '%s' to ID: %s", asset_name, asset_id)
         except ServiceError as e:

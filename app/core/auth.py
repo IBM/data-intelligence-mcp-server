@@ -208,6 +208,7 @@ async def _decode_token_payload() -> dict:
     return json.loads(base64.urlsafe_b64decode(payload_b64).decode("utf-8"))
 
 
+@cached(ttl=600)
 async def _fetch_account_id_by_email(email: str) -> str:
     """
     Fetches IBM Cloud accounts for the current user and returns the GUID of the

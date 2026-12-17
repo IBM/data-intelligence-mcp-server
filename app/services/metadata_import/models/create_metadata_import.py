@@ -77,6 +77,8 @@ class CreateMetadataImportResponse(BaseResponseModel):
     metadata_import_name: str = Field(
         ..., description="The name of the created metadata import asset."
     )
+
+
 # Data source definition schema
 class DatasourceDefinitionInfo(BaseModel):
     data_source_asset_id: Optional[str] = None  # noqa: UP045 # Baseline
@@ -150,17 +152,12 @@ class MetadataImportScopeForTermGen(BaseModel):
     assets: List[str]  # noqa: UP006 # Baseline
 
 
-
 class FileListItem(BaseModel):
     """Model for individual file list items containing asset ID and technology information."""
 
-    asset_id: str = Field(
-        ...,
-        description="UUID of the asset"
-    )
+    asset_id: str = Field(..., description="UUID of the asset")
     technology: str = Field(
-        ...,
-        description="Technology name (e.g., 'Statistical Analysis System (SAS)')"
+        ..., description="Technology name (e.g., 'Statistical Analysis System (SAS)')"
     )
 
 
@@ -172,9 +169,19 @@ class CreateMetadataImportRequest(BaseModel):
     - 'lineage': Lineage only (requires scope_lineage)
     - 'lineage_and_discovery': Both discovery and lineage (requires scope, scope_lineage, and dsd_name)
     """
-    project_name: str = Field(..., description="Name of the project where the metadata import will be created.")
-    connection_name: str | None = Field(None, description="Name of the connection to use for the metadata import. Not required when is_openlineage is True.")
-    is_openlineage: bool = Field(False, description="Set to True when the import is for an OpenLineage technology. When True, connection_name is not required and no DSD mapping is needed.")
+
+    project_name: str = Field(
+        ...,
+        description="Name of the project where the metadata import will be created.",
+    )
+    connection_name: str | None = Field(
+        None,
+        description="Name of the connection to use for the metadata import. Not required when is_openlineage is True.",
+    )
+    is_openlineage: bool = Field(
+        False,
+        description="Set to True when the import is for an OpenLineage technology. When True, connection_name is not required and no DSD mapping is needed.",
+    )
     import_type: ImportType = Field(
         default=ImportType.METADATA,
         description=(
@@ -182,15 +189,18 @@ class CreateMetadataImportRequest(BaseModel):
             "- 'metadata': Discovery only (imports metadata/schema information)\n"
             "- 'lineage': Lineage only (imports data lineage information)\n"
             "- 'lineage_and_discovery': Both discovery and lineage"
-        )
+        ),
     )
-    name: str | None = Field(None, description="Optional custom name for the metadata import. If not provided, a name will be auto-generated.")
+    name: str | None = Field(
+        None,
+        description="Optional custom name for the metadata import. If not provided, a name will be auto-generated.",
+    )
     catalog_name: str | None = Field(
         default=None,
         description=(
             "Catalog name where discovered metadata will be stored. "
             "Required for technologies that use lineage for discovery when import_type includes discovery."
-        )
+        ),
     )
 
     scope: list[str] | str | None = Field(
@@ -200,11 +210,7 @@ class CreateMetadataImportRequest(BaseModel):
             "Required when import_type is 'metadata' or 'lineage_and_discovery'. "
             "Use ['/'] to import all schemas. Provide as a flat list of strings, e.g., ['schema1', 'schema2'] or ['/']."
         ),
-        examples=[
-            ["/"],
-            ["schema1", "schema2"],
-            ["/demo/bank", "/demo/bank/employee"]
-        ]
+        examples=[["/"], ["schema1", "schema2"], ["/demo/bank", "/demo/bank/employee"]],
     )
 
     scope_lineage_include_list: list[str] | None = Field(
@@ -212,9 +218,11 @@ class CreateMetadataImportRequest(BaseModel):
         description=(
             "Optional include-list patterns for lineage scope. "
             "Required when import_type is 'lineage' or 'lineage_and_discovery'. "
-            "Use ['/'] for the entire datasource, or specific paths/patterns such as ['schema1', 'schema2']."
+            "Use ['/'] for the entire datasource. For database connections, specify schemas in 'DB/schema' format "
+            "such as ['MY_DB/schema1', 'MY_DB/schema2'], NOT just 'schema' or '/schema'."
+            "Technologies without databases and schemas (e.g. BigQuery) use their own path format."
         ),
-        examples=[["/"], ["schema1", "schema2"], ["db.schema.*"]]
+        examples=[["/"], ["MY_DB/schema1", "MY_DB/schema2"], ["MY_DB/.*"]],
     )
 
     scope_lineage_exclude_list: list[str] | None = Field(
@@ -223,49 +231,51 @@ class CreateMetadataImportRequest(BaseModel):
             "Optional exclude-list patterns for lineage scope. "
             "When provided, assets matching these patterns are excluded from the lineage import."
         ),
-        examples=[["db.schema.tmp.*"]]
+        examples=[["db.schema.tmp.*"]],
     )
 
     file_list: list[str] | None = Field(
         default=None,
-        description="Optional list of file asset names. Used for lineage imports."
+        description="Optional list of file asset names. Used for lineage imports.",
     )
 
     scan_phases: list[str] | None = Field(
         default=None,
-        description="Optional list of scan phases. Used for lineage imports."
+        description="Optional list of scan phases. Used for lineage imports.",
     )
 
     imported_asset_types: list[str] | None = Field(
         None,
-        description="Optional list of asset types that should be imported as part of lineage discovery."
+        description="Optional list of asset types that should be imported as part of lineage discovery.",
     )
 
     tags: list[str] | None = Field(
         None,
-        description="Optional list of tags to associate with the metadata import asset. If not provided, no tags are added."
+        description="Optional list of tags to associate with the metadata import asset. If not provided, no tags are added.",
     )
     migrate_tags: bool | None = Field(
         False,
-        description="Whether to migrate tags from the metadata import asset to the imported data assets. Defaults to False."
+        description="Whether to migrate tags from the metadata import asset to the imported data assets. Defaults to False.",
     )
     reimport_options: ReimportOptions | None = Field(
         None,
-        description="Optional overrides for re-import behaviour. Only supply the keys you want to change; all other keys retain their defaults."
+        description="Optional overrides for re-import behaviour. Only supply the keys you want to change; all other keys retain their defaults.",
     )
     import_options: ImportOptions | None = Field(
         None,
-        description="Optional overrides for import options. Only supply the keys you want to change; all other keys retain their defaults."
+        description="Optional overrides for import options. Only supply the keys you want to change; all other keys retain their defaults.",
     )
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def validate_openlineage_connection(self) -> "CreateMetadataImportRequest":
         """Validate that connection_name is provided when is_openlineage is False."""
         if not self.is_openlineage and not self.connection_name:
-            raise ValueError("'connection_name' is required when is_openlineage is False")
+            raise ValueError(
+                "'connection_name' is required when is_openlineage is False"
+            )
         return self
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def validate_import_type_requirements(self) -> "CreateMetadataImportRequest":
         """Validate that required fields are present based on import_type."""
         # OpenLineage uses only manual inputs — scope is not applicable.
@@ -274,12 +284,18 @@ class CreateMetadataImportRequest(BaseModel):
                 raise ValueError("'scope' is required when import_type is 'metadata'")
         elif self.import_type == ImportType.LINEAGE:
             if not self.scope_lineage_include_list and not self.is_openlineage:
-                raise ValueError("'scope_lineage_include_list' is required when import_type is 'lineage'")
+                raise ValueError(
+                    "'scope_lineage_include_list' is required when import_type is 'lineage'"
+                )
         elif self.import_type == ImportType.LINEAGE_AND_DISCOVERY:
             if not self.scope and not self.is_openlineage:
-                raise ValueError("'scope' is required when import_type is 'lineage_and_discovery'")
+                raise ValueError(
+                    "'scope' is required when import_type is 'lineage_and_discovery'"
+                )
             if not self.scope_lineage_include_list and not self.is_openlineage:
-                raise ValueError("'scope_lineage_include_list' is required when import_type is 'lineage_and_discovery'")
+                raise ValueError(
+                    "'scope_lineage_include_list' is required when import_type is 'lineage_and_discovery'"
+                )
         return self
 
 
@@ -356,7 +372,8 @@ class MetadataImportRequest(BaseModel):
     def validate_discovery_catalog_requirements(self):  # noqa: ANN201 # Baseline
         if (
             self.use_lineage_for_discovery
-            and self.import_type in {
+            and self.import_type
+            in {
                 ImportType.METADATA,
                 ImportType.LINEAGE_AND_DISCOVERY,
             }
@@ -579,7 +596,9 @@ class MetadataImportEntity(BaseModel):
     target_catalog_id: Optional[str] = None  # noqa: UP045 # Baseline
     job_id: str
     scope: MetadataImportScope | None = None
-    scope_lineage: MetadataImportScope | MetadataImportScopeWithIncludeExclude | None = None
+    scope_lineage: (
+        MetadataImportScope | MetadataImportScopeWithIncludeExclude | None
+    ) = None
     datasource_type: Optional[str] = None  # noqa: UP045 # Baseline
     number_of_runs: int
     mde_enabled: bool

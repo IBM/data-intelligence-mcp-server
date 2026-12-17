@@ -1,6 +1,6 @@
 [project]
 name = "ibm-watsonx-data-intelligence-mcp-server"
-version = "1.7.0.post1"
+version = "1.8.0"
 description = "MCP Server implementation for IBM Data Intelligence"
 readme = "readme_guides/README_PYPI.md"
 license = "Apache-2.0"
@@ -37,21 +37,22 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "aiocache>=0.12.3",
     "aioboto3>=12.0.0",
+    "aiocache>=0.12.3",
     "aiohttp>=3.14.5",
     "anyio>=4.14.2",
     "authlib>=1.9.1",
     "click>=8.3.3",
     "cryptography>=50.0.0",
     "dnspython>=2.9.0",
-    "fastmcp>=4.1.2",
-    "filelock>=4.2.1",
+    "fastmcp[code-mode]>=4.1.2",
+    "filelock>=4.3.3",
     "httpx>=0.28.1",
     "idna>=3.15",
     "joserfc>=1.7.6",
+    "lineage-data-format>=0.4.1",
     "multidict>=6.9.1",
-    "opentelemetry-api>=1.45.1",
+    "opentelemetry-api>=1.46.1",
     "pandas>=2.2.3",
     "pydantic>=2",
     "pydantic-settings>=2.14.2",
@@ -92,7 +93,6 @@ internal = [
     "pymilvus>=2.4.0",
     "ibm-watsonx-ai>=1.1.0",
     "torch>=2.0.0",
-    "setuptools>=84.1.0",
 ]
 lint = ["ruff>=0.12.10"]
 release = [
@@ -113,11 +113,12 @@ default-groups = []
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["app*", "skills*"]
+include = ["app*", "skills*", "specs*"]
 exclude = ["tests*", "client*", "scripts*"]
 
 [tool.setuptools.package-data]
 "skills" = ["**/*"]
+"specs" = ["**/*.yaml"]
 "*" = ["*.md"]
 
 [tool.ruff]
@@ -170,7 +171,7 @@ lint.preview = true
 lint.explicit-preview-rules = true
 
 [tool.ruff.lint.per-file-ignores]
-"{tests,integration-test}/**" = [
+"{tests,integration-test,harness}/**" = [
     "ANN",       # no type annotations required in tests
     "INP",       # no __init__.py needed in test dirs
     "N",         # allow test_my_FUNCTION style names
