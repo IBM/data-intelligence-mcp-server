@@ -90,7 +90,7 @@ internal = [
     "pytest-xdist>=3.8.0",
     "respx>=0.23.1",
     "openpyxl>=3.1.0",
-    "pymilvus>=2.4.0",
+    "pymilvus>=3.0.7",
     "ibm-watsonx-ai>=1.1.0",
     "torch>=2.0.0",
 ]
@@ -110,6 +110,7 @@ dev = [
 # (`uv sync`) stay lean. Use `uv sync --dev` or `uv sync --group internal`
 # explicitly when dev/test tools are needed.
 default-groups = []
+constraint-dependencies = ["docutils>=0.23.1"]
 
 [tool.setuptools.packages.find]
 where = ["."]
